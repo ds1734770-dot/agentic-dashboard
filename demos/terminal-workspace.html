@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal Workspace – prototype</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+<style>
+/* Same tokens as public/assets/style.css so this drops into the real app unchanged */
+:root{--bg:#171717;--sidebar:#1c1c1c;--panel:#212121;--panel-2:#2a2a2a;--line:#333;--line-soft:#2c2c2c;--text:#ececec;--muted:#8e8e93;--accent:#3b6cf0;--good:#4cc38a;--warn:#f0b429;--bad:#ff6a5c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:var(--text);cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);padding:7px 12px}
+button:hover{border-color:#4a4a4a}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+button.ghost:hover{background:var(--panel-2);color:var(--text)}
+input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;width:100%}
+.muted{color:var(--muted)}.small{font-size:13px}[hidden]{display:none!important}
+svg{flex:none}
+
+.layout{display:grid;grid-template-columns:264px 1fr;height:100vh}
+.sidebar{background:var(--sidebar);border-right:1px solid var(--line-soft);padding:16px 12px;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;padding:2px 8px 12px}
+.brand svg{color:var(--accent)}
+.nav{display:flex;align-items:center;gap:9px;width:100%;background:transparent;border-color:transparent;text-align:left;padding:8px 10px;font-weight:500}
+.nav:hover{background:var(--panel-2);border-color:transparent}
+.nav[aria-current="page"]{background:var(--panel-2)}
+.nav .badge{margin-left:auto;font-size:11.5px;color:var(--muted);font-weight:400}
+.side-title{font-size:12px;font-weight:600;color:var(--muted);padding:14px 10px 4px;letter-spacing:.02em}
+.proj{display:flex;align-items:center;gap:8px;width:100%;background:transparent;border-color:transparent;text-align:left;padding:6px 10px;font-size:13.5px}
+.proj:hover{background:var(--panel-2)}
+.proj[aria-current="true"]{background:var(--panel-2)}
+.proj .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj .count{font-size:11.5px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.dot.busy{background:var(--warn);animation:pulse 1.1s infinite}.dot.idle{background:var(--good)}.dot.exited{background:var(--bad)}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.dot.busy{animation:none}}
+
+.content{display:flex;flex-direction:column;min-width:0;height:100vh}
+.topbar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13.5px;max-width:340px}
+.chip{white-space:nowrap}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:6px 10px;color:var(--muted);line-height:0}
+.seg button[aria-pressed="true"]{background:var(--panel-2);color:var(--text)}
+.spacer{flex:1}
+.menu{position:relative}
+.pop{position:absolute;top:calc(100% + 6px);left:0;z-index:20;min-width:260px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px #0008}
+.pop.right{left:auto;right:0}
+.pop button{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:transparent;border-color:transparent;padding:8px 10px}
+.pop button:hover{background:var(--panel-2)}
+.pop .t{font-weight:550;font-size:14px}.pop .d{font-size:12.5px;color:var(--muted)}
+.glyph{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font:600 12px ui-monospace,Menlo,monospace;color:#fff;flex:none}
+
+.stage{flex:1;min-height:0;padding:12px;display:grid;gap:10px;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.stage.rows{grid-template-columns:1fr}
+.tile{display:flex;flex-direction:column;min-width:0;min-height:0;background:#0f0f0f;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tile.focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tile.max{grid-column:1/-1;grid-row:1/-1}
+.stage.has-max .tile:not(.max){display:none}
+.tile-head{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;background:var(--panel);border-bottom:1px solid var(--line-soft);font-size:13px}
+.tile-head .title{font-weight:550;border:0;background:transparent;padding:2px 4px;width:auto;min-width:40px;max-width:160px;border-radius:6px}
+.tile-head .title:hover{background:var(--panel-2)}
+.tile-head .cwd{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font:12px ui-monospace,Menlo,monospace}
+.tile-head button{padding:3px 6px;line-height:0}
+.tile-body{flex:1;min-height:0;padding:6px 4px 4px 8px}
+.tile-body .xterm{height:100%}
+.tile-body .xterm-viewport{background:transparent!important;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent}
+.tile-body .xterm-viewport::-webkit-scrollbar{width:8px}.tile-body .xterm-viewport::-webkit-scrollbar-thumb{background:#3a3a3a;border-radius:4px}.tile-body .xterm-viewport::-webkit-scrollbar-track{background:transparent}
+
+.broadcast{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line-soft);align-items:center}
+.broadcast input{font:13.5px ui-monospace,Menlo,monospace}
+.empty{grid-column:1/-1;display:grid;place-items:center;text-align:center;color:var(--muted)}
+.empty h2{color:var(--text);margin:8px 0}
+
+/* folder picker modal */
+.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:50;padding:16px}
+.dialog{width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;max-height:85vh;display:flex;flex-direction:column;gap:10px}
+.dialog h2{margin:0;font-size:18px}
+.crumbs{font:12.5px ui-monospace,Menlo,monospace;color:var(--muted);overflow-wrap:anywhere}
+.list{overflow:auto;border:1px solid var(--line);border-radius:10px;min-height:140px}
+.list button{display:flex;gap:9px;width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:8px 12px;border-bottom:1px solid var(--line-soft)}
+.list button:hover{background:var(--panel-2)}
+.row{display:flex;gap:8px;justify-content:flex-end}
+.pill{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}
+
+/* design notes drawer */
+.notes{position:fixed;right:0;top:0;bottom:0;width:min(460px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:40;overflow:auto;padding:18px 20px;transform:translateX(100%);transition:transform .2s}
+.notes.open{transform:none}
+.notes h2{margin:0 0 4px;font-size:18px}.notes h3{font-size:14px;margin:18px 0 6px}
+.notes p,.notes li{font-size:13.5px;color:#c9c9cc;margin:4px 0}
+.notes ul{padding-left:18px;margin:4px 0}
+.notes code,.notes pre{font:12px ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.notes code{padding:1px 5px}.notes pre{padding:10px;overflow:auto}
+@media (max-width:820px){.layout{grid-template-columns:1fr}.sidebar{display:none}}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6 15.7M13 7.3l5 8.4M7.5 18h9"/></svg>
+      Agentic Dashboard
+    </div>
+    <button class="nav" type="button" title="Back to tasks (not wired in prototype)">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New task
+    </button>
+    <button class="nav" type="button" aria-current="page">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 10 3 2-3 2M12.5 15H17"/></svg>
+      Terminal workspace <span class="badge" id="nav-count"></span>
+    </button>
+    <div class="side-title">PROJECTS WITH TERMINALS</div>
+    <div id="projects"></div>
+    <div class="spacer" style="flex:1"></div>
+    <button class="nav" id="notes-btn" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>How this plugs in</button>
+  </aside>
+
+  <div class="content">
+    <div class="topbar">
+      <button class="chip" id="folder-btn" type="button" title="Choose the folder new terminals open in">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span id="folder-label">Choose folder</span>
+      </button>
+      <div class="menu">
+        <button class="primary" id="new-btn" type="button" aria-haspopup="true" aria-expanded="false">+ New terminal ▾</button>
+        <div class="pop" id="new-menu" hidden></div>
+      </div>
+      <button id="open-all" type="button" title="Open one of each selected agent">Launch team…</button>
+      <span class="spacer"></span>
+      <div class="seg" id="layout" role="group" aria-label="Layout">
+        <button type="button" data-l="auto" aria-pressed="true" title="Auto grid"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg></button>
+        <button type="button" data-l="cols" aria-pressed="false" title="Side by side"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="18" rx="1.5"/><rect x="13" y="3" width="8" height="18" rx="1.5"/></svg></button>
+        <button type="button" data-l="rows" aria-pressed="false" title="Stacked"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="8" rx="1.5"/><rect x="3" y="13" width="18" height="8" rx="1.5"/></svg></button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage" aria-label="Terminals"></div>
+
+    <div class="broadcast">
+      <label class="small muted" for="bc" style="white-space:nowrap">Send to</label>
+      <div class="menu"><button id="bc-target" type="button" class="chip" aria-haspopup="true">all in folder ▾</button><div class="pop" id="bc-menu" hidden style="bottom:calc(100% + 6px);top:auto"></div></div>
+      <input id="bc" placeholder="Type a command or prompt and press Enter to send it to many terminals at once" autocomplete="off">
+      <button id="bc-send" type="button" class="primary">Send</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="folder-modal" hidden role="dialog" aria-modal="true" aria-labelledby="fm-title">
+  <div class="dialog">
+    <h2 id="fm-title">Choose a project folder</h2>
+    <div class="crumbs" id="fm-path"></div>
+    <div class="list" id="fm-list"></div>
+    <p class="small muted" style="margin:0">Prototype uses a fake file tree. The real app reuses <code>/api/fs/list</code>, already limited to your home folder.</p>
+    <div class="row"><button id="fm-cancel" type="button">Cancel</button><button id="fm-ok" type="button" class="primary">Use this folder</button></div>
+  </div>
+</div>
+
+<div class="modal" id="team-modal" hidden role="dialog" aria-modal="true" aria-labelledby="tm-title">
+  <div class="dialog">
+    <h2 id="tm-title">Launch a team in this folder</h2>
+    <p class="small muted" style="margin:0">Open several agent terminals at once. Set how many of each.</p>
+    <div id="tm-rows"></div>
+    <div class="row"><button id="tm-cancel" type="button">Cancel</button><button id="tm-ok" type="button" class="primary">Launch</button></div>
+  </div>
+</div>
+
+<aside class="notes" id="notes" aria-label="Integration notes">
+  <div style="display:flex;align-items:center"><h2>How this plugs into the app</h2><span class="spacer"></span><button class="ghost" id="notes-close" type="button" aria-label="Close">✕</button></div>
+  <p class="muted">This page is a prototype: real UI library (xterm.js), <b>fake shell</b>. Nothing here touches your machine.</p>
+  <h3>What is real vs simulated</h3>
+  <ul><li><b>Real:</b> xterm.js rendering, resize/fit, copy/paste, scrollback, layouts, broadcast, folder grouping, state saved in the browser.</li>
+  <li><b>Simulated:</b> the shell and the agent CLIs (<code>MockTransport</code>). The real app swaps in <code>WsTransport</code> with no UI change.</li></ul>
+  <h3>Server side (new, ~200 lines)</h3>
+<pre>npm i node-pty
+GET  /api/terminals            list sessions
+POST /api/terminals {cwd, kind} spawn PTY
+WS   /ws/term?id=…             bytes in/out + resize
+DELETE /api/terminals/:id      kill</pre>
+  <ul><li>New <code>server/terminals.js</code> holds a Map of PTYs; each keeps ~200 KB of output so a page refresh <b>re-attaches</b> instead of losing work.</li>
+  <li>Extend the existing <code>server.on('upgrade')</code> to route <code>/ws/term</code>.</li>
+  <li><code>cwd</code> goes through <code>resolveProjectFolder()</code> (already exists).</li></ul>
+  <h3>Security: this is remote code execution</h3>
+  <ul><li>Keep <code>HOST=127.0.0.1</code>; refuse to enable terminals when <code>HOST</code> is not loopback unless explicitly opted in.</li>
+  <li>Check the Origin header on the WebSocket (stops other websites driving your shell).</li>
+  <li>Default password <code>8055</code> must be changed before enabling.</li>
+  <li>Cap terminals (e.g. 12) and idle-kill.</li></ul>
+  <h3>Agent kinds</h3>
+  <p>A kind is just a command: <code>shell</code> = $SHELL, <code>claude</code>, <code>codex</code>, <code>gemini</code>. Reuse the CLI detection already in <code>server/agents/cli.js</code> so only installed tools appear. Subscription login is kept; strip API keys like the broker does.</p>
+  <h3>Next-level ideas</h3>
+  <ul><li><b>Link to tasks:</b> “Open in terminal” on a broker run drops you in that run’s folder; changes made in a terminal show up in the Changes tab via the existing snapshot diff.</li>
+  <li>Status dots from output activity (shown here); desktop notify when an agent goes idle.</li>
+  <li>Broadcast (shown here), saved “team presets”, split-pane inside a tile.</li>
+  <li>Let the broker read a terminal’s last N lines as context.</li></ul>
+</aside>
+
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
+<script>
+'use strict';
+/* ================= data ================= */
+const KINDS = {
+  shell:  {label:'Shell',       color:'#4a4a4f', g:'$_', desc:'Plain zsh in the folder'},
+  claude: {label:'Claude Code', color:'#d97757', g:'CC', desc:'claude – subscription login'},
+  codex:  {label:'Codex',       color:'#10a37f', g:'CX', desc:'codex – ChatGPT login'},
+  gemini: {label:'Gemini CLI',  color:'#4285f4', g:'GM', desc:'gemini'},
+};
+// fake file tree: folder -> files
+const FS = {
+  '/Users/srinu/Documents/AGENTIC DASHBOARD': ['README.md','package.json','server/','public/','runs/','demos/'],
+  '/Users/srinu/Projects/shop-api': ['package.json','src/','tests/','Dockerfile','.env.example'],
+  '/Users/srinu/Projects/landing-page': ['index.html','style.css','assets/'],
+};
+const FOLDER_TREE = {
+  '/Users/srinu': ['Documents','Projects','Downloads'],
+  '/Users/srinu/Documents': ['AGENTIC DASHBOARD','Notes'],
+  '/Users/srinu/Projects': ['shop-api','landing-page','scratch'],
+};
+const home = '/Users/srinu';
+const short = p => p.startsWith(home) ? '~' + p.slice(home.length) : p;
+const base = p => p.split('/').pop();
+
+/* ================= state ================= */
+let S = { folder: Object.keys(FS)[0], layout:'auto', terms:[], focus:null, max:null, seq:1 };
+try { const s = JSON.parse(localStorage.getItem('tw-state')||'null'); if (s && s.terms) { S = Object.assign(S, s, {max:null}); } } catch {}
+const save = () => { try { localStorage.setItem('tw-state', JSON.stringify({folder:S.folder,layout:S.layout,seq:S.seq,focus:S.focus,terms:S.terms.map(t=>({id:t.id,kind:t.kind,title:t.title,cwd:t.cwd,folder:t.folder}))})); } catch {} };
+
+const live = new Map(); // id -> {term, fit, transport, status}
+const $ = s => document.querySelector(s);
+const el = (tag, props={}, ...kids) => { const e = Object.assign(document.createElement(tag), props); kids.forEach(k => e.append(k)); return e; };
+
+/* ================= transports ================= */
+/* Contract: new T(opts); t.onData = fn(str); t.onStatus = fn('idle'|'busy'|'exited'); t.onCwd = fn(path);
+   t.send(str); t.resize(cols, rows); t.dispose().  MockTransport below is the only fake part. */
+class WsTransport { // what the real app uses (not run in this prototype)
+  constructor({id, cwd, kind}) { this.ws = new WebSocket(`ws://${location.host}/ws/term?id=${id}&kind=${kind}&cwd=${encodeURIComponent(cwd)}`); this.ws.onmessage = e => this.onData && this.onData(e.data); }
+  send(d){ this.ws.send(JSON.stringify({t:'in', d})); }
+  resize(c,r){ this.ws.send(JSON.stringify({t:'size', c, r})); }
+  dispose(){ this.ws.close(); }
+}
+
+const C = {r:'\x1b[31m',g:'\x1b[32m',y:'\x1b[33m',b:'\x1b[34m',m:'\x1b[35m',c:'\x1b[36m',d:'\x1b[90m',B:'\x1b[1m',x:'\x1b[0m'};
+const AGENT_STEPS = {
+  claude:[['Read','package.json'],['Search','"TODO" in src/'],['Edit','src/index.js (+12 −3)'],['Bash','npm test']],
+  codex:[['exec','rg --files'],['apply_patch','server/index.js'],['exec','node --check server/index.js']],
+  gemini:[['ReadFile','README.md'],['WriteFile','notes.md'],['Shell','git status']],
+};
+class MockTransport {
+  constructor({kind, cwd}) {
+    this.kind = kind; this.cwd = cwd; this.buf = ''; this.hist = []; this.hi = 0; this.timers = []; this.agent = null; this.dead = false;
+    setTimeout(() => this.start(), 30);
+  }
+  out(s){ this.onData && this.onData(s.replace(/\n/g,'\r\n')); }
+  status(s){ this.onStatus && this.onStatus(s); }
+  prompt(){ this.status('idle'); this.out(this.agent ? `\n${C.m}❯${C.x} ` : `${C.g}srinu${C.x} ${C.c}${short(this.cwd)}${C.x} ${C.d}%${C.x} `); this.buf=''; }
+  start(){
+    if (this.kind === 'shell') { this.out(`${C.d}Last login: ${new Date().toDateString()} (simulated)${C.x}\n`); this.prompt(); }
+    else this.runCli(this.kind);
+  }
+  runCli(name){
+    this.agent = name;
+    const k = KINDS[name];
+    this.out(`${C.B}${k.label}${C.x} ${C.d}v${name==='claude'?'2.1':'0.9'} (simulated)${C.x}\n${C.d}cwd: ${short(this.cwd)}${C.x}\n${C.d}Type a request. /exit leaves, Ctrl+C interrupts.${C.x}\n`);
+    this.prompt();
+  }
+  later(ms, fn){ this.timers.push(setTimeout(fn, ms)); }
+  interrupt(){ this.timers.forEach(clearTimeout); this.timers=[]; this.out(`${C.r}^C${C.x}\n`); this.prompt(); }
+  agentTurn(text){
+    this.status('busy');
+    const steps = AGENT_STEPS[this.agent]; let t = 400;
+    this.out(`${C.d}✻ thinking about “${text.slice(0,50)}”…${C.x}\n`);
+    steps.forEach(([tool,arg]) => { t += 700 + Math.random()*500; this.later(t, () => this.out(`${C.c}● ${tool}${C.x}(${arg})\n`)); });
+    t += 900; this.later(t, () => { this.out(`\n${C.g}✔${C.x} Done. (simulated — in the real app this is the actual agent)\n`); this.prompt(); });
+  }
+  exec(line){
+    const [cmd, ...args] = line.trim().split(/\s+/); const a = args.join(' ');
+    if (!cmd) return this.prompt();
+    const files = FS[this.cwd] || [];
+    switch (cmd) {
+      case 'help': this.out(`${C.d}Try:${C.x} ls, pwd, cd <dir>, cat <file>, echo, git status, clear, claude, codex, gemini, sleep 3, exit\n`); break;
+      case 'ls': this.out(files.map(f => f.endsWith('/') ? `${C.b}${f}${C.x}` : f).join('  ') + '\n'); break;
+      case 'pwd': this.out(this.cwd + '\n'); break;
+      case 'cd': { const t = a === '..' ? this.cwd.split('/').slice(0,-1).join('/') || '/' : (a.startsWith('/') ? a : this.cwd + '/' + a).replace(/\/$/,''); if (a==='' || a==='~') this.cwd = home; else if (FS[t] || FOLDER_TREE[t] || t===home) this.cwd = t; else this.out(`cd: no such file or directory: ${a}\n`); this.onCwd && this.onCwd(this.cwd); break; }
+      case 'cat': this.out(files.includes(a) ? `${C.d}# contents of ${a} (simulated)${C.x}\n` : `cat: ${a}: No such file or directory\n`); break;
+      case 'echo': this.out(a.replace(/^["']|["']$/g,'') + '\n'); break;
+      case 'clear': this.out('\x1b[2J\x1b[3J\x1b[H'); break;
+      case 'git': this.out(a.startsWith('status') ? `On branch main\n${C.g}nothing to commit, working tree clean${C.x}\n` : `${C.d}git ${a} (simulated)${C.x}\n`); break;
+      case 'sleep': { this.status('busy'); this.later(Math.min(+a||1,10)*1000, () => this.prompt()); return; }
+      case 'claude': case 'codex': case 'gemini': return this.runCli(cmd);
+      case 'exit': this.out(`${C.d}[process exited with code 0]${C.x}\n`); this.dead = true; this.status('exited'); return;
+      default: this.out(`zsh: command not found: ${cmd}\n`);
+    }
+    this.prompt();
+  }
+  send(d){
+    if (this.dead) return;
+    for (const ch of d.length > 1 && !d.startsWith('\x1b') ? [...d] : [d]) this.key(ch);
+  }
+  key(ch){
+    const busy = this.timers.length || this.status_busy;
+    if (ch === '\x03') { if (this.timers.length) return this.interrupt(); this.out('^C\n'); return this.prompt(); }
+    if (this.timers.length) return; // ignore typing while a turn runs
+    if (ch === '\r' || ch === '\n') {
+      const line = this.buf; this.out('\n'); if (line.trim()) { this.hist.push(line); this.hi = this.hist.length; }
+      if (this.agent) { if (line.trim()==='/exit') { this.agent=null; this.out(`${C.d}Session ended.${C.x}\n`); return this.prompt(); } return line.trim() ? this.agentTurn(line) : this.prompt(); }
+      return this.exec(line);
+    }
+    if (ch === '\x7f') { if (this.buf) { this.buf = this.buf.slice(0,-1); this.out('\b \b'); } return; }
+    if (ch === '\x0c') { this.out('\x1b[2J\x1b[H'); return this.prompt(); }
+    if (ch === '\x1b[A' || ch === '\x1b[B') {
+      this.hi = Math.max(0, Math.min(this.hist.length, this.hi + (ch==='\x1b[A'?-1:1)));
+      this.out('\b \b'.repeat(this.buf.length)); this.buf = this.hist[this.hi] || ''; return this.out(this.buf);
+    }
+    if (ch.charCodeAt(0) >= 32 && !ch.startsWith('\x1b')) { this.buf += ch; this.out(ch); }
+  }
+  resize(){}
+  dispose(){ this.timers.forEach(clearTimeout); this.dead = true; }
+}
+
+/* ================= terminals ================= */
+function create(kind, folder = S.folder, silent) {
+  const t = {id:'t'+Date.now().toString(36)+(S.seq%1000), kind, folder, cwd:folder, title:`${KINDS[kind].label} ${S.seq++}`};
+  S.terms.push(t); S.focus = t.id; if (!silent) render(); return t;
+}
+function mount(t, body) {
+  if (live.has(t.id)) { body.append(live.get(t.id).host); return live.get(t.id); }
+  const host = el('div'); host.style.height = '100%'; body.append(host);
+  const term = new Terminal({fontFamily:'ui-monospace,Menlo,Consolas,monospace', fontSize:13, cursorBlink:true, scrollback:5000, allowProposedApi:true,
+    theme:{background:'#0f0f0f', foreground:'#d8d8d8', cursor:'#3b6cf0', selectionBackground:'#3b6cf055'}});
+  const fit = new FitAddon.FitAddon(); term.loadAddon(fit); term.open(host);
+  const tr = new MockTransport({kind:t.kind, cwd:t.cwd});
+  const rec = {term, fit, tr, host, status:'idle'};
+  tr.onData = d => term.write(d);
+  tr.onStatus = s => { rec.status = s; paintStatus(t.id); renderProjects(); };
+  tr.onCwd = c => { t.cwd = c; const n = document.querySelector(`[data-id="${t.id}"] .cwd`); if (n) n.textContent = short(c); save(); };
+  term.onData(d => tr.send(d));
+  term.onResize(({cols, rows}) => tr.resize(cols, rows));
+  term.attachCustomKeyEventHandler(e => { if (e.type==='keydown' && (e.metaKey||e.ctrlKey) && e.key==='c' && term.hasSelection()) return false; return true; });
+  new ResizeObserver(() => { try { fit.fit(); } catch {} }).observe(body);
+  live.set(t.id, rec); return rec;
+}
+function kill(id) { const r = live.get(id); if (r) { r.tr.dispose(); r.term.dispose(); live.delete(id); } S.terms = S.terms.filter(t => t.id !== id); if (S.max === id) S.max = null; if (S.focus === id) S.focus = null; render(); }
+function paintStatus(id) { const d = document.querySelector(`[data-id="${id}"] .dot`); const r = live.get(id); if (d && r) { d.className = 'dot ' + r.status; d.title = r.status; } }
+
+/* ================= render ================= */
+function visible() { return S.terms.filter(t => t.folder === S.folder); }
+function render() {
+  const stage = $('#stage'); const list = visible();
+  // detach existing hosts without destroying terminals
+  stage.replaceChildren();
+  stage.classList.toggle('rows', S.layout === 'rows');
+  stage.classList.toggle('has-max', !!S.max && list.some(t => t.id === S.max));
+  const n = list.length;
+  stage.style.setProperty('--cols', S.layout === 'cols' ? n || 1 : S.layout === 'rows' ? 1 : n <= 1 ? 1 : n <= 4 ? 2 : 3);
+  if (!n) {
+    stage.append(el('div', {className:'empty'}, el('div', {}, el('h2', {textContent:'No terminals in this folder yet'}), el('p', {textContent:'Create one with “New terminal”, or launch a whole team of agents.'}), el('button', {className:'primary', textContent:'Launch team…', onclick:openTeam}))));
+  }
+  for (const t of list) {
+    const k = KINDS[t.kind];
+    const title = el('input', {className:'title', value:t.title, 'aria-label':'Terminal name', onchange:e => { t.title = e.target.value || t.title; save(); }});
+    title.style.width = Math.max(6, t.title.length + 1) + 'ch';
+    const head = el('div', {className:'tile-head'},
+      el('span', {className:'glyph', textContent:k.g, style:`background:${k.color};width:22px;height:22px;font-size:10px`}),
+      title, el('span', {className:'dot idle'}),
+      el('span', {className:'cwd', textContent:short(t.cwd), title:t.cwd}),
+      el('button', {className:'ghost', title:'Restart', 'aria-label':'Restart', innerHTML:'⟳', onclick:() => restart(t)}),
+      el('button', {className:'ghost', title:S.max===t.id?'Restore':'Maximize', 'aria-label':'Maximize', innerHTML:S.max===t.id?'⤡':'⤢', onclick:() => { S.max = S.max===t.id?null:t.id; render(); }}),
+      el('button', {className:'ghost', title:'Close terminal', 'aria-label':'Close', innerHTML:'✕', onclick:() => kill(t.id)}));
+    const body = el('div', {className:'tile-body'});
+    const tile = el('section', {className:'tile' + (S.focus===t.id?' focus':'') + (S.max===t.id?' max':''), 'data-id':t.id}, head, body);
+    tile.addEventListener('mousedown', () => { S.focus = t.id; document.querySelectorAll('.tile').forEach(x => x.classList.toggle('focus', x === tile)); });
+    stage.append(tile);
+    const rec = mount(t, body);
+    requestAnimationFrame(() => { try { rec.fit.fit(); } catch {} paintStatus(t.id); });
+  }
+  const f = S.terms.find(t => t.id === S.focus && t.folder === S.folder); if (f && live.get(f.id)) requestAnimationFrame(() => live.get(f.id).term.focus());
+  $('#folder-label').textContent = short(S.folder);
+  document.querySelectorAll('#layout button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === S.layout));
+  $('#nav-count').textContent = S.terms.length ? S.terms.length + ' open' : '';
+  renderProjects(); save();
+}
+function renderProjects() {
+  const box = $('#projects'); box.replaceChildren();
+  const folders = [...new Set([S.folder, ...S.terms.map(t => t.folder)])];
+  for (const f of folders) {
+    const ts = S.terms.filter(t => t.folder === f);
+    const busy = ts.some(t => live.get(t.id)?.status === 'busy');
+    box.append(el('button', {className:'proj', title:f, onclick:() => { S.folder = f; S.max = null; render(); }, 'aria-current':f===S.folder},
+      el('span', {className:'dot ' + (busy ? 'busy' : ts.length ? 'idle' : '')}), el('span', {className:'name', textContent:base(f)}), el('span', {className:'count', textContent:ts.length || ''})));
+  }
+}
+function restart(t) { const r = live.get(t.id); if (!r) return; r.tr.dispose(); r.term.dispose(); live.delete(t.id); t.cwd = t.folder; render(); }
+
+/* ================= menus ================= */
+function popup(btn, menu, build) {
+  const open = () => { build(menu); menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); };
+  const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden ? open() : close(); });
+  document.addEventListener('click', e => { if (!menu.contains(e.target)) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  return close;
+}
+const closeNew = popup($('#new-btn'), $('#new-menu'), m => { m.replaceChildren(...Object.entries(KINDS).map(([k, v]) =>
+  el('button', {onclick:() => { create(k); closeNew(); }}, el('span', {className:'glyph', textContent:v.g, style:`background:${v.color}`}), el('span', {}, el('div', {className:'t', textContent:v.label}), el('div', {className:'d', textContent:v.desc}))))); });
+let bcTarget = 'all';
+const closeBc = popup($('#bc-target'), $('#bc-menu'), m => {
+  const opts = [['all','all in folder'], ['focus','focused only'], ...Object.entries(KINDS).map(([k,v]) => ['k:'+k, 'all '+v.label])];
+  m.replaceChildren(...opts.map(([v, l]) => el('button', {onclick:() => { bcTarget = v; $('#bc-target').textContent = l + ' ▾'; closeBc(); }}, el('div', {className:'t', textContent:l}))));
+});
+function broadcast() {
+  const text = $('#bc').value; if (!text) return;
+  let list = visible();
+  if (bcTarget === 'focus') list = list.filter(t => t.id === S.focus); else if (bcTarget.startsWith('k:')) list = list.filter(t => t.kind === bcTarget.slice(2));
+  list.forEach(t => live.get(t.id)?.tr.send(text + '\r'));
+  $('#bc').value = '';
+}
+$('#bc').addEventListener('keydown', e => { if (e.key === 'Enter') broadcast(); });
+$('#bc-send').onclick = broadcast;
+document.querySelectorAll('#layout button').forEach(b => b.onclick = () => { S.layout = b.dataset.l; S.max = null; render(); });
+
+/* ================= folder picker ================= */
+let pick = home;
+function openFolder() {
+  pick = S.folder; paintPicker(); $('#folder-modal').hidden = false; $('#fm-ok').focus();
+}
+function paintPicker() {
+  $('#fm-path').textContent = pick;
+  const kids = FOLDER_TREE[pick] || [];
+  const list = $('#fm-list'); list.replaceChildren();
+  if (pick !== home) list.append(el('button', {textContent:'↑  ..', onclick:() => { pick = pick.split('/').slice(0,-1).join('/') || home; paintPicker(); }}));
+  kids.forEach(k => { const p = pick + '/' + k; list.append(el('button', {onclick:() => { pick = p; paintPicker(); }}, el('span', {textContent:'📁'}), el('span', {textContent:k, style:'flex:1'}), FS[p] ? el('span', {className:'pill', textContent:'project'}) : ''));});
+  if (!kids.length) list.append(el('p', {className:'muted small', style:'padding:10px 12px;margin:0', textContent:'No sub-folders'}));
+}
+$('#folder-btn').onclick = openFolder;
+$('#fm-cancel').onclick = () => $('#folder-modal').hidden = true;
+$('#fm-ok').onclick = () => { if (pick === home) { alert('Pick a project folder, not the whole home folder.'); return; } if (!FS[pick]) FS[pick] = ['(empty)']; S.folder = pick; S.max = null; $('#folder-modal').hidden = true; render(); };
+
+/* ================= team launcher ================= */
+const team = {claude:1, codex:1, gemini:0, shell:1};
+function openTeam() {
+  const rows = $('#tm-rows'); rows.replaceChildren();
+  for (const [k, v] of Object.entries(KINDS)) {
+    const num = el('input', {type:'number', min:0, max:6, value:team[k], style:'width:70px', 'aria-label':`${v.label} count`, oninput:e => team[k] = Math.max(0, Math.min(6, +e.target.value || 0))});
+    rows.append(el('div', {style:'display:flex;align-items:center;gap:10px;margin:6px 0'}, el('span', {className:'glyph', textContent:v.g, style:`background:${v.color}`}), el('span', {textContent:v.label, style:'flex:1'}), num));
+  }
+  $('#team-modal').hidden = false;
+}
+$('#open-all').onclick = openTeam;
+$('#tm-cancel').onclick = () => $('#team-modal').hidden = true;
+$('#tm-ok').onclick = () => { for (const [k, n] of Object.entries(team)) for (let i = 0; i < n; i++) create(k, S.folder, true); $('#team-modal').hidden = true; render(); };
+
+/* ================= misc ================= */
+$('#notes-btn').onclick = () => $('#notes').classList.add('open');
+$('#notes-close').onclick = () => $('#notes').classList.remove('open');
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { $('#folder-modal').hidden = true; $('#team-modal').hidden = true; $('#notes').classList.remove('open'); if (S.max) { S.max = null; render(); } }
+  if (e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); create('shell'); }
+});
+
+if (!S.terms.length) { create('shell', S.folder, true); create('claude', S.folder, true); }
+render();
+if (window.Terminal === undefined) document.body.prepend(el('div', {style:'background:#6b1f1f;padding:8px 14px;font-size:13px', textContent:'xterm.js could not load from the CDN (offline?). Connect to the internet and reload.'}));
+</script>
+</body>
+</html>

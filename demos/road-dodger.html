@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Road Dodger</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #14161a; color: #fff;
+    font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; }
+  canvas { background: #222; border: 3px solid #333; border-radius: 6px; max-height: 96vh; }
+</style>
+</head>
+<body>
+<canvas id="game" width="400" height="600"></canvas>
+<script>
+"use strict";
+// ---------- Setup ----------
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const W = canvas.width, H = canvas.height;
+
+const LANES = 4;
+const ROAD_X = 40, ROAD_W = W - 80;          // road area with grass on the sides
+const LANE_W = ROAD_W / LANES;
+const CAR_W = 38, CAR_H = 70;
+const laneCenter = i => ROAD_X + LANE_W * (i + 0.5);
+
+const COLORS = ["#e74c3c", "#3498db", "#f1c40f", "#9b59b6", "#e67e22", "#1abc9c"];
+
+// ---------- State ----------
+let state = "start";                          // "start" | "playing" | "over"
+let player, enemies, speed, distance, score, spawnTimer, roadOffset, shake;
+let highScore = 0;
+try { highScore = +localStorage.getItem("roadDodgerHigh") || 0; } catch (e) {}
+
+const keys = {};
+addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
+  if ((e.code === "Space" || e.code === "Enter") && state !== "playing") reset();
+});
+addEventListener("keyup", e => { keys[e.code] = false; });
+
+function reset() {
+  player = { x: laneCenter(1), y: H - 110, vx: 0 };
+  enemies = [];
+  speed = 300;          // world scroll speed (px/s)
+  distance = 0;
+  score = 0;
+  spawnTimer = 0;
+  roadOffset = 0;
+  shake = 0;
+  state = "playing";
+}
+
+// ---------- Drawing helpers ----------
+/** Draw a simple top-down car centred at (x, y). `facingDown` flips it for oncoming traffic. */
+function drawCar(x, y, color, facingDown) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (facingDown) ctx.rotate(Math.PI);
+  const w = CAR_W, h = CAR_H;
+  // wheels
+  ctx.fillStyle = "#111";
+  for (const [dx, dy] of [[-1, -0.3], [1, -0.3], [-1, 0.3], [1, 0.3]])
+    ctx.fillRect(dx * w / 2 - (dx > 0 ? 0 : 5), dy * h - 7, 5, 14);
+  // body
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 9); ctx.fill();
+  // windshield / rear window / roof
+  ctx.fillStyle = "#cfe8f7";
+  ctx.fillRect(-w / 2 + 6, -h / 2 + 15, w - 12, 13);
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.fillRect(-w / 2 + 6, h / 2 - 20, w - 12, 9);
+  ctx.fillStyle = "rgba(255,255,255,.2)";
+  ctx.fillRect(-w / 2 + 8, -h / 2 + 30, w - 16, 16);
+  // headlights
+  ctx.fillStyle = "#fff6b0";
+  ctx.fillRect(-w / 2 + 3, -h / 2 + 2, 8, 4);
+  ctx.fillRect(w / 2 - 11, -h / 2 + 2, 8, 4);
+  ctx.restore();
+}
+
+function drawRoad() {
+  // grass
+  ctx.fillStyle = "#2d6a3a"; ctx.fillRect(0, 0, W, H);
+  // asphalt
+  ctx.fillStyle = "#3a3d42"; ctx.fillRect(ROAD_X, 0, ROAD_W, H);
+  // edge lines
+  ctx.fillStyle = "#eee";
+  ctx.fillRect(ROAD_X - 4, 0, 4, H);
+  ctx.fillRect(ROAD_X + ROAD_W, 0, 4, H);
+  // dashed lane dividers, scrolling with roadOffset
+  ctx.fillStyle = "#d8d8d8";
+  const dash = 40, gap = 30, period = dash + gap;
+  for (let l = 1; l < LANES; l++) {
+    const x = ROAD_X + l * LANE_W - 2;
+    for (let y = -period + (roadOffset % period); y < H; y += period) ctx.fillRect(x, y, 4, dash);
+  }
+}
+
+function drawText(txt, y, size, color = "#fff") {
+  ctx.fillStyle = color; ctx.textAlign = "center";
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  ctx.fillText(txt, W / 2, y);
+}
+
+// ---------- Update ----------
+function update(dt) {
+  // Difficulty: speed ramps up over time (capped)
+  speed = Math.min(300 + distance * 0.02, 900);
+  const accel = (keys.ArrowUp || keys.KeyW) ? 1.35 : (keys.ArrowDown || keys.KeyS) ? 0.7 : 1;
+  const v = speed * accel;
+
+  distance += v * dt;
+  score = Math.floor(distance / 10);
+  roadOffset += v * dt;
+
+  // Steering with smoothing
+  const dir = ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0);
+  player.vx += (dir * 320 - player.vx) * Math.min(1, dt * 10);
+  player.x += player.vx * dt;
+  const minX = ROAD_X + CAR_W / 2 + 2, maxX = ROAD_X + ROAD_W - CAR_W / 2 - 2;
+  player.x = Math.max(minX, Math.min(maxX, player.x));
+
+  // Spawn enemies; interval shrinks as speed grows
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    spawnTimer = Math.max(0.35, 1.1 - speed / 1200) * (0.7 + Math.random() * 0.6);
+    const lane = Math.floor(Math.random() * LANES);
+    // avoid stacking a new car on top of one still near the spawn point
+    if (!enemies.some(e => e.lane === lane && e.y < 140)) {
+      enemies.push({ lane, x: laneCenter(lane), y: -CAR_H,
+        rel: 0.25 + Math.random() * 0.4,            // enemy speed relative to world scroll
+        color: COLORS[Math.floor(Math.random() * COLORS.length)] });
+    }
+  }
+
+  // Move enemies (they move slower than the road scrolls, so they drift down the screen)
+  for (const e of enemies) e.y += v * (1 - e.rel * 0.6) * dt * 0.8 + 40 * dt;
+  enemies = enemies.filter(e => e.y < H + CAR_H);
+
+  // Collision: slightly forgiving AABB
+  const pad = 4;
+  for (const e of enemies) {
+    if (Math.abs(e.x - player.x) < CAR_W - pad && Math.abs(e.y - player.y) < CAR_H - pad) {
+      state = "over"; shake = 0.4;
+      if (score > highScore) {
+        highScore = score;
+        try { localStorage.setItem("roadDodgerHigh", highScore); } catch (err) {}
+      }
+      break;
+    }
+  }
+}
+
+// ---------- Render ----------
+function render(dt) {
+  ctx.save();
+  if (shake > 0) { ctx.translate((Math.random() - .5) * 10, (Math.random() - .5) * 10); shake -= dt; }
+  drawRoad();
+  if (state !== "start") {
+    for (const e of enemies) drawCar(e.x, e.y, e.color, true);
+    drawCar(player.x, player.y, "#2ecc71", false);
+  }
+  ctx.restore();
+
+  if (state === "playing") {
+    ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = "bold 18px system-ui";
+    ctx.fillText("Score " + score, 12, 28);
+    ctx.textAlign = "right";
+    ctx.fillText("Best " + Math.max(highScore, score), W - 12, 28);
+    ctx.font = "13px system-ui"; ctx.fillStyle = "#ccc";
+    ctx.fillText(Math.round(speed / 3) + " km/h", W - 12, 48);
+  } else {
+    ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(0, 0, W, H);
+    if (state === "start") {
+      drawText("ROAD DODGER", 220, 40, "#2ecc71");
+      drawText("Dodge the oncoming traffic", 262, 17);
+      drawText("← → / A D  steer", 310, 15, "#ccc");
+      drawText("↑ / W  boost    ↓ / S  brake", 336, 15, "#ccc");
+      drawText("Press SPACE or ENTER to start", 400, 18, "#f1c40f");
+      if (highScore) drawText("Best: " + highScore, 440, 16, "#ccc");
+    } else {
+      drawText("GAME OVER", 230, 42, "#e74c3c");
+      drawText("Score: " + score, 285, 24);
+      drawText("High score: " + highScore, 320, 20, "#f1c40f");
+      drawText("Press SPACE or ENTER to restart", 390, 18, "#ccc");
+    }
+  }
+}
+
+// ---------- Main loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);   // clamp to survive tab switches
+  last = now;
+  if (state === "playing") update(dt);
+  else if (state === "start") roadOffset = (roadOffset || 0) + 150 * dt;  // idle scroll on menu
+  render(dt);
+  requestAnimationFrame(frame);
+}
+roadOffset = 0;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

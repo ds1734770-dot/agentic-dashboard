@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal workspace proposal | Agentic Dashboard</title>
+<style>
+:root { color-scheme:dark; --bg:#171717; --side:#1c1c1c; --surface:#212121; --line:#383838; --ink:#ececec; --muted:#aaaab0; --accent:#a9bcff; --green:#81d8ae }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,sans-serif }
+a { color:var(--accent); text-underline-offset:4px }
+a:focus-visible { outline:2px solid var(--accent); outline-offset:4px }
+.layout { display:grid; grid-template-columns:230px minmax(0,1fr); min-height:100vh }
+aside { background:var(--side); border-right:1px solid var(--line); padding:22px 16px }
+.brand { font-weight:700; margin:0 0 24px }
+nav span, nav a { display:block; padding:9px 12px }
+nav a { background:#293453; border-radius:7px; text-decoration:none }
+nav span { color:var(--muted) }
+main { width:min(100%,1190px); padding:35px clamp(18px,4vw,60px) 56px }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:clamp(26px,4vw,38px); letter-spacing:-.035em; line-height:1.2 }
+h2 { font-size:22px; margin-bottom:12px; letter-spacing:-.02em }
+h3 { font-size:15px }
+p + p { margin-top:10px }
+.muted, .caption { color:var(--muted) }
+.top { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; margin-bottom:12px }
+.info { margin-bottom:24px }
+.workspace { border:1px solid var(--line); border-radius:12px; overflow:hidden; margin:0 }
+.folder { background:var(--surface); display:flex; gap:14px; flex-wrap:wrap; justify-content:space-between; align-items:center; padding:16px }
+.folder code { color:var(--muted); overflow-wrap:anywhere }
+.action { border:1px solid #546aa2; background:#293453; color:#e8eeff; border-radius:7px; padding:7px 12px; font-size:13px }
+.actions { display:flex; gap:8px; flex-wrap:wrap }
+.actions .secondary { border-color:var(--line); background:var(--bg) }
+.tabs { display:flex; flex-wrap:wrap; padding:0 8px; background:var(--surface); border-top:1px solid var(--line); border-bottom:1px solid var(--line) }
+.tabs span { padding:9px 12px; font-size:13px; color:var(--muted) }
+.tabs .selected { color:var(--ink); box-shadow:inset 0 -2px var(--accent) }
+.panes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:#121417 }
+.pane + .pane { border-left:1px solid var(--line) }
+.pane header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px; padding:12px 14px; border-bottom:1px solid #292c31 }
+.status { color:var(--green); font-size:12px }
+pre { margin:0; padding:16px; font:13px/1.7 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; min-height:160px }
+.prompt { color:var(--accent) }
+.caption { padding:11px 16px; background:var(--surface); border-top:1px solid var(--line); font-size:13px }
+section { margin-top:30px }
+ol,ul { padding-left:22px; margin-bottom:0 }
+li + li { margin-top:8px }
+li, section p { max-width:82ch }
+code { font-family:ui-monospace,Menlo,monospace; font-size:.88em }
+@media(max-width:760px) { .layout { grid-template-columns:1fr } aside { border-right:0; border-bottom:1px solid var(--line); padding:12px 18px } .brand { margin-bottom:8px } nav { display:flex; flex-wrap:wrap } main { padding-top:24px } }
+@media(max-width:540px) { .panes { grid-template-columns:1fr } .pane + .pane { border-left:0; border-top:1px solid var(--line) } }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <p class="brand">Agentic Dashboard</p>
+  <nav aria-label="Proposal navigation">
+    <span>＋ New task</span>
+    <a href="#workspace" aria-current="page">›_ Terminal workspace</a>
+    <a href="#integration">Integration plan</a>
+    <a href="#evaluation">Evaluation</a>
+  </nav>
+</aside>
+<main>
+  <header class="top"><h1 id="workspace">Terminal workspace</h1><span class="muted">Static design proposal</span></header>
+  <p class="info">Choose a project folder and work in several independent Shell, Codex, or Claude Code sessions from the dashboard.</p>
+
+  <figure class="workspace" aria-label="Example terminal workspace for Research Bridge Mind">
+    <div class="folder">
+      <div><h3>Research Bridge Mind</h3><code>~/Projects/research-bridge-mind</code></div>
+      <div class="actions"><span class="action secondary">Change folder</span><span class="action">＋ New terminal</span></div>
+    </div>
+    <div class="tabs" aria-label="Example sessions">
+      <span class="selected">Codex / Site research</span><span>Claude Code / Content review</span><span>Shell / Notes</span>
+    </div>
+    <div class="panes">
+      <div class="pane">
+        <header><h3>Site research</h3><span class="status">Ready for input</span></header>
+        <pre><span class="prompt">$ codex</span>
+› Inventory the public pages for the website URL
+  I provide and save notes in research/site-map.md.
+
+Waiting for the website URL.</pre>
+      </div>
+      <div class="pane">
+        <header><h3>Content review</h3><span class="status">Ready for input</span></header>
+        <pre><span class="prompt">$ claude</span>
+› Draft a content review checklist and keep it
+  in research/content-checklist.md.
+
+Waiting for input.</pre>
+      </div>
+    </div>
+    <figcaption class="caption">Illustrative folder and session output. The tabs show three sessions, with two visible in split view.</figcaption>
+  </figure>
+
+  <section aria-labelledby="workflow">
+    <h2 id="workflow">How it would work</h2>
+    <ol>
+      <li>Open <strong>Terminal workspace</strong> from the left sidebar beside <strong>New task</strong>. Choose the Research Bridge Mind folder on the machine running the dashboard.</li>
+      <li>Select <strong>New terminal</strong>, pick Shell, Codex, or Claude Code, and give the session a name. Each new session starts in the selected folder. Paste the website URL into the agent session when ready to start the research.</li>
+      <li>Add sessions as needed, switch by tab, or put two side by side. Each gets its own input and output. Sessions started in the same folder share its files. Give parallel agents distinct output files, as in the mockup.</li>
+      <li>Switch folders to see that folder’s sessions. Existing sessions keep their original working directories. Returning to a task leaves terminal sessions available. <strong>End session</strong> confirms before stopping a running process.</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="integration">
+    <h2 id="integration">Where it fits in this dashboard</h2>
+    <p>The checkout has task history in the left sidebar and an existing <strong>Terminals</strong> tool in the run view. That tool displays broker and agent output. The new sidebar destination opens an interactive workspace with its own session lifecycle.</p>
+    <ul>
+      <li><strong>Navigation and folder selection.</strong> Add a workspace view in <code>public/app.html</code> and a view switch in <code>public/assets/app.js</code>. Reuse the folder picker backed by <code>/api/fs/list</code> and validate the selected folder server-side with <code>resolveProjectFolder</code> in <code>server/folders.js</code>.</li>
+      <li><strong>Real terminal I/O.</strong> Evaluate xterm.js for browser rendering and node-pty for the server-side pseudo-terminal. A PTY carries keystrokes, terminal output, and window dimensions so full-screen agent interfaces, prompts, and Ctrl+C work. Launch the installed interactive CLIs from a server-managed preset list using their configured executable paths. Today <code>server/agents/cli.js</code> invokes one-shot agent commands for broker tasks.</li>
+      <li><strong>Session service.</strong> Add authenticated create, list, and end operations and a dedicated terminal WebSocket in <code>server/index.js</code>. The existing <code>/ws?run=…</code> connection streams broker events. Track each terminal’s owner, launch folder, preset, status, and bounded in-memory scrollback. On a brief disconnect, retain the PTY for a defined grace period and replay missed output on reconnect. A server restart ends sessions in the first version.</li>
+      <li><strong>Capacity and access.</strong> Allow users to add tabs up to a configurable live-session limit. Start evaluation with eight live sessions, bound output buffers, and reap expired detached processes. Start on the existing loopback deployment. Require dashboard auth, verify WebSocket origin and session ownership, expire terminal access on sign-out, and keep terminal transcripts out of broker logs. The selected folder sets the starting directory. The shell still has the operating-system permissions of its process account, so project-only access would require OS-level isolation.</li>
+    </ul>
+  </section>
+
+  <section id="evaluation">
+    <h2>How to evaluate the first release</h2>
+    <ul>
+      <li><strong>Folder and isolation between sessions.</strong> Open Shell, Codex, and Claude Code in one test project. Verify their starting directories, distinct keystroke streams, and expected shared files. Switch projects and check existing session directories again.</li>
+      <li><strong>Interactive behavior.</strong> Test typing, copy and paste, CLI approval prompts, Ctrl+C, terminal redraw after resizing, and keyboard focus in both tab and split layouts. Check clear recovery messages for missing CLIs and missing folders.</li>
+      <li><strong>Lifecycle and capacity.</strong> Switch back to task history mid-command, refresh, and briefly disconnect. Confirm the same session returns with bounded scrollback. Test eight active sessions, heavy output, limit feedback, explicit termination, disconnect expiry, and process cleanup.</li>
+      <li><strong>Access and regression.</strong> Verify unauthorized, wrong-origin, and signed-out connections are rejected. Run a normal broker task and check that its activity, files, and changes are still available.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="next">
+    <h2 id="next">After the core workflow works</h2>
+    <p>Save named layouts per folder, add an optional Git worktree per agent for parallel edits, and let users attach a selected terminal excerpt to a broker task. Prioritize layouts if users repeatedly reopen the same sessions, and worktrees if shared-folder edits collide during evaluation.</p>
+  </section>
+</main>
+</div>
+</body>
+</html>
