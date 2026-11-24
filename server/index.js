@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import { execFile } from 'node:child_process';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import { WebSocketServer } from 'ws';
@@ -48,6 +50,8 @@ const validId = (id) => /^[\w-]+$/.test(id);
 
 // ---- pages
 app.get('/login', (_req, res) => res.sendFile(path.join(PUBLIC, 'login.html')));
+// public product page (no sign-in needed)
+app.get('/platform', (_req, res) => res.sendFile(path.join(PUBLIC, 'platform.html')));
 app.use('/assets', express.static(path.join(PUBLIC, 'assets')));
 // xterm.js (the terminal widget), served from node_modules so the dashboard works offline
 app.use('/vendor/xterm', express.static(path.join(ROOT, 'node_modules', '@xterm', 'xterm')));
@@ -71,6 +75,22 @@ app.get('/api/fs/list', requireAuth, async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
+});
+
+// ---- native macOS Finder folder dialog (opens on the computer running the dashboard)
+let picking = false;
+app.post('/api/fs/pick', requireAuth, async (_req, res) => {
+  const local = ['127.0.0.1', '::1', 'localhost'].includes(config.host);
+  if (process.platform !== 'darwin' || !local) return res.json({ unsupported: true });
+  if (picking) return res.status(409).json({ error: 'A folder window is already open.' });
+  picking = true;
+  const script = `tell application "System Events" to activate\nPOSIX path of (choose folder with prompt "Choose a project folder" default location (POSIX file "${os.homedir()}"))`;
+  execFile('osascript', ['-e', script], { timeout: 5 * 60_000 }, async (err, stdout) => {
+    picking = false;
+    if (err) return res.json(/-128|cancel/i.test(String(err.message)) ? { cancelled: true } : { unsupported: true });
+    try { res.json({ path: await resolveProjectFolder(stdout.trim().replace(/\/$/, '')) }); }
+    catch (e) { res.status(400).json({ error: e.message }); }
+  });
 });
 
 // ---- the broker's memory of its team (models, strengths, effort levels)
@@ -304,9 +324,9 @@ server.on('upgrade', (req, socket, head) => {
 loadKnowledge(agents).catch(() => {}); // warm the broker's memory of its team
 
 server.listen(config.port, config.host, () => {
-  console.log(`\nAgentic Dashboard running at http://localhost:${config.port}${config.host === '127.0.0.1' ? '  (this computer only)' : `  (listening on ${config.host})`}`);
+  console.log(`\nDelta running at http://localhost:${config.port}${config.host === '127.0.0.1' ? '  (this computer only)' : `  (listening on ${config.host})`}`);
   console.log(`Login: ${config.user} / ${config.password}${config.passwordIsDefault ? '   (default — set DASHBOARD_PASSWORD in .env to change it)' : ''}`);
   const ready = Object.values(agents).filter((a) => a.available && !a.demo).map((a) => a.label);
-  console.log(`Real agents ready: ${ready.length ? ready.join(', ') : 'none yet (demo agents work without keys)'}`);
+  console.log(`Real agents ready: ${ready.length ? ready.join(', ') : 'none yet (install and log in to Claude Code, Codex or Antigravity)'}`);
   console.log(`Broker: ${agents[pickBroker(agents, config.brokerAgent)].label}\n`);
 });

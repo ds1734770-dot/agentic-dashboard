@@ -1,4 +1,4 @@
-// Real interactive terminals in the browser: shells and agent CLIs (Claude Code, Codex, Gemini) running in a
+// Real interactive terminals in the browser: shells and agent CLIs (Claude Code, Codex, Antigravity) running in a
 // project folder, attached to xterm.js over a WebSocket. A terminal keeps running (and keeps its recent output)
 // when the page is closed or refreshed, so you can re-attach later.
 //
@@ -23,7 +23,7 @@ const KINDS = {
   shell: { label: 'Shell', desc: 'Your login shell in the folder' },
   claude: { label: 'Claude Code', desc: 'claude (subscription login)', bin: 'claude', envBin: 'CLAUDE_BIN', dropEnv: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] },
   codex: { label: 'Codex', desc: 'codex (ChatGPT login)', bin: 'codex', envBin: 'CODEX_BIN', dropEnv: ['OPENAI_API_KEY', 'CODEX_API_KEY'] },
-  gemini: { label: 'Gemini CLI', desc: 'gemini', bin: 'gemini', envBin: 'GEMINI_BIN', dropEnv: [] },
+  antigravity: { label: 'Antigravity', desc: 'agy (Antigravity login)', bin: 'agy', envBin: 'ANTIGRAVITY_BIN', dropEnv: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'] },
 };
 // Never hand the dashboard's own secrets to a child process.
 const SECRET_ENV = ['DASHBOARD_PASSWORD', 'DASHBOARD_USER', 'SESSION_SECRET', 'HOOK_TOKEN', 'NOTIFY_WEBHOOK_URL'];
@@ -93,7 +93,11 @@ async function spawnSession({ kind, cwd, title }) {
     file = findBinary(def.bin, process.env[def.envBin]);
     if (!file) throw new Error(`${def.label} is not installed on this computer.`);
   }
-  const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'agentic-dashboard' };
+  // "Claude Code 1", "Claude Code 2", "Codex 1" ...: the lowest number not already used in this folder
+  const taken = new Set([...sessions.values()].filter((x) => x.cwd === folder && x.kind === kind).map((x) => x.num));
+  let num = 1;
+  while (taken.has(num)) num++;
+  const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'delta' };
   for (const key of Object.keys(env)) if (PARENT_AGENT_ENV.test(key)) delete env[key];
   for (const key of [...SECRET_ENV, ...(def.dropEnv || [])]) delete env[key];
 
@@ -101,7 +105,7 @@ async function spawnSession({ kind, cwd, title }) {
   const proc = pty.spawn(file, args, { name: 'xterm-256color', cols: 100, rows: 30, cwd: folder, env });
   const s = {
     id: crypto.randomBytes(6).toString('hex'), kind, cwd: folder, createdAt: Date.now(),
-    title: String(title || '').slice(0, 40) || def.label,
+    num, title: String(title || '').slice(0, 40) || `${def.label} ${num}`,
     proc, buffer: '', clients: new Set(), exited: false, exitCode: null, exitedAt: 0,
   };
   proc.onData((d) => {

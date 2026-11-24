@@ -13,7 +13,7 @@
     const d = {
       status: 'running', plan: null, approach: '', direct: false, answer: null, changes: null, diffFile: null,
       human: null, approval: null, stopped: null, error: null, broker: { state: 'planning', note: 'Planning the work' },
-      workers: {}, steps: [], seconds: 0, files: [],
+      workers: {}, steps: [], seconds: 0, files: [], ran: [],
     };
     const subs = {};
     const touch = (agent, patch) => { d.workers[agent] = { state: 'idle', note: 'Waiting for a task', ...(d.workers[agent] || {}), ...patch }; };
@@ -56,8 +56,12 @@
         case 'info_request':
           touch(ev.agent, { state: 'asking', note: 'Asking the broker for information' });
           break;
+        case 'term_end':
+          // Only agents whose call really finished count as having worked (a CLI that could not start does not).
+          if (ev.ok && ev.agent && !d.ran.includes(ev.agent)) d.ran.push(ev.agent);
+          break;
         case 'review':
-          if (subs[ev.id]) subs[ev.id].checked = ev.approved ? 'approved' : 'sent back';
+          if (subs[ev.id]) subs[ev.id].checked = ev.skipped ? 'review skipped' : ev.approved ? 'approved' : 'sent back';
           if (!ev.approved && subs[ev.id]) subs[ev.id].state = 'running';
           break;
         case 'subtask_done':
@@ -103,7 +107,7 @@
       main.append(el('span', 'step-title', s.title));
       const bits = [ctx.labelOf(s.agent), s.model || '', s.effort ? `${s.effort} effort` : '', s.kind === 'research' ? 'research' : ''].filter(Boolean);
       const sub = [bits.join(' · ')];
-      if (s.reviewer) sub.push(s.checked ? `${s.checked} by ${ctx.labelOf(s.reviewer)}` : `checked by ${ctx.labelOf(s.reviewer)}`);
+      if (s.reviewer) sub.push(s.checked === 'review skipped' ? `${ctx.labelOf(s.reviewer)} could not review it` : s.checked ? `${s.checked} by ${ctx.labelOf(s.reviewer)}` : `checked by ${ctx.labelOf(s.reviewer)}`);
       main.append(el('span', 'step-sub', sub.join(' — ')));
       li.append(main);
       li.append(el('span', 'step-state', STEP_TEXT[s.state]));

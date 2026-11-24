@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agentic Dashboard</title>
+  <title>Delta</title>
   <link rel="stylesheet" href="/assets/style.css">
   <link rel="stylesheet" href="/vendor/xterm/css/xterm.css">
 </head>
@@ -12,28 +12,42 @@
     <aside class="sidebar">
       <div class="brand">
         <svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6 15.7M13 7.3l5 8.4M7.5 18h9"/></svg>
-        <span class="brand-name">Agentic Dashboard</span>
+        <span class="brand-name">Delta</span>
         <button id="side-close" class="icon-btn side-toggle" type="button" title="Close sidebar (Ctrl/Cmd+B)" aria-label="Close sidebar">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
         </button>
       </div>
+      <div class="space-switch" role="tablist" aria-label="Workspace">
+        <button id="space-tasks" type="button" role="tab" aria-current="page" title="Tasks" aria-label="Tasks"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
+        <button id="open-terms" type="button" role="tab" title="Terminals" aria-label="Terminals"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 10 3 2-3 2M12.5 15H17"/></svg></button>
+      </div>
+      <div id="side-tasks" class="side-space">
       <button id="new-run" class="new-run">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         New task
       </button>
       <input id="run-search" class="run-search" type="search" placeholder="Search tasks…" aria-label="Search tasks" autocomplete="off">
-      <button id="open-terms" class="new-run" type="button" title="Open real terminals in a project folder">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 10 3 2-3 2M12.5 15H17"/></svg>
-        Terminal workspace <span id="terms-badge" class="terms-badge"></span>
-      </button>
       <div id="runs" class="run-groups" aria-label="Tasks by folder"></div>
+      </div>
+      <div id="side-terms" class="side-space" hidden>
+        <button id="tp-newchat" class="new-run" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          New chat
+        </button>
+        <div id="tp-folders" class="tp-folders" aria-label="Folders with terminals"></div>
+      </div>
       <div class="side-foot">
-        <button id="schedules-btn" class="link" type="button" title="Recurring tasks">⏱ Schedules</button>
+        <button id="schedules-btn" class="link tasks-only" type="button" title="Recurring tasks">⏱ Schedules</button>
         <button id="notify-btn" class="link" type="button" title="Notify me when a task finishes or needs me">🔔 Notifications</button>
-        <button id="archived-btn" class="link" type="button" hidden>Show archived</button>
+        <button id="archived-btn" class="link tasks-only" type="button" hidden>Show archived</button>
         <button id="logout" class="link">Sign out</button>
       </div>
     </aside>
+
+    <nav class="rail" id="rail" aria-label="Collapsed sidebar">
+      <button id="rail-open" type="button" title="Pin sidebar open (Ctrl/Cmd+B)" aria-label="Open sidebar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+      <button id="rail-new" type="button" title="New task" aria-label="New task"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </nav>
 
     <div class="content">
       <nav class="tools" aria-label="Side panels">
@@ -44,13 +58,10 @@
         <button type="button" class="tool" data-tab="git" title="Git: branch, commit and push" aria-label="Git" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8.2v7.6M18 11.2c0 4-6 3-11 5.2"/></svg></button>
         <button type="button" class="tool" data-tab="shell" title="Shell: run commands and tests" aria-label="Shell" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 10 3 2-3 2M12 15h4"/></svg></button>
         <button type="button" class="tool" data-tab="preview" title="Preview: open your running app" aria-label="Preview" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
-        <button type="button" class="tool" data-tab="project" title="Project: instructions and usage" aria-label="Project" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 17h5"/></svg></button>
+        <button type="button" class="tool" data-tab="project" title="Project: instructions" aria-label="Project" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 17h5"/></svg></button>
       </nav>
       <div class="body">
     <main class="main" id="main">
-      <button id="side-open" class="icon-btn side-toggle side-open" type="button" title="Open sidebar (Ctrl/Cmd+B)" aria-label="Open sidebar" hidden>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
-      </button>
       <!-- Home: start a new thread -->
       <section id="home" class="home">
         <div class="hero">
@@ -145,27 +156,65 @@
 
       <!-- Terminal workspace: real terminals in a project folder -->
       <section id="terms-view" class="terms-view" hidden aria-label="Terminal workspace">
-        <div class="tp-top">
-          <button id="tp-folder" class="tab" type="button" title="Folder new terminals open in"></button>
+        <p id="tp-banner" class="tp-banner" hidden></p>
+        <div id="tp-stage" class="tp-stage"></div>
+        <div class="tp-bar">
           <div class="tp-menu">
             <button id="tp-new" class="primary" type="button" aria-haspopup="true" aria-expanded="false">+ New terminal ▾</button>
             <div id="tp-new-menu" class="popover tp-pop" hidden></div>
           </div>
           <button id="tp-team" type="button" title="Open several agent terminals at once">Launch team…</button>
-          <div id="tp-folders" class="tp-folders" aria-label="Folders with terminals"></div>
-        </div>
-        <p id="tp-banner" class="tp-banner" hidden></p>
-        <div id="tp-stage" class="tp-stage"></div>
-        <div class="tp-broadcast">
-          <label class="muted small" for="tp-bc">Send to</label>
-          <select id="tp-bc-target" aria-label="Which terminals"></select>
-          <input id="tp-bc" placeholder="Type a command or prompt, Enter sends it to many terminals at once" autocomplete="off" spellcheck="false">
-          <button id="tp-bc-send" type="button" class="primary">Send</button>
+          <span class="spacer"></span>
           <div class="tp-seg" id="tp-layout" role="group" aria-label="Layout">
             <button type="button" data-l="auto" title="Auto grid" aria-label="Auto grid">▦</button>
             <button type="button" data-l="cols" title="Side by side" aria-label="Side by side">◫</button>
             <button type="button" data-l="rows" title="Stacked" aria-label="Stacked">⬓</button>
           </div>
+        </div>
+        <div id="pet" class="pet" data-state="idle">
+          <div id="pet-bubble" class="pet-bubble" role="status" aria-live="polite" hidden></div>
+          <button id="pet-btn" class="pet-btn" type="button" aria-pressed="false" aria-label="Voice pet. Click and speak to open or close agents. Double-click to pick it up and move it. Arrow keys also move it." title="Click: talk to me  ·  Double-click: move me">
+            <svg viewBox="0 0 96 96" width="88" height="88" aria-hidden="true">
+              <defs>
+                <linearGradient id="pet-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdcb4"/><stop offset="1" stop-color="#f2a165"/></linearGradient>
+                <radialGradient id="pet-aura-g"><stop offset="0" stop-color="#7aa2ff" stop-opacity=".55"/><stop offset="1" stop-color="#7aa2ff" stop-opacity="0"/></radialGradient>
+              </defs>
+              <circle class="pet-aura" cx="48" cy="56" r="46" fill="url(#pet-aura-g)"/>
+              <ellipse class="pet-shadow" cx="48" cy="89" rx="25" ry="4"/>
+              <g class="pet-rig">
+                <g class="pet-tail"><path d="M74 78 C94 78 96 54 84 50" fill="none" stroke="#f2a165" stroke-width="10" stroke-linecap="round"/><path d="M84 50 C82 49 81 50 80 51" fill="none" stroke="#fff1de" stroke-width="10" stroke-linecap="round"/></g>
+                <g class="pet-ear l"><path d="M17 52 Q12 24 21 12 Q24 9 28 12 L44 31 Z" fill="#f2a165"/><path d="M22 42 Q19 28 23 19 L35 31 Z" fill="#ff9aa8"/></g>
+                <g transform="translate(96 0) scale(-1 1)"><g class="pet-ear r"><path d="M17 52 Q12 24 21 12 Q24 9 28 12 L44 31 Z" fill="#f2a165"/><path d="M22 42 Q19 28 23 19 L35 31 Z" fill="#ff9aa8"/></g></g>
+                <ellipse cx="48" cy="58" rx="35" ry="30" fill="url(#pet-fur)"/>
+                <ellipse cx="48" cy="74" rx="17" ry="11" fill="#fff1de"/>
+                <g fill="#d9763f"><rect x="44.5" y="31" width="3" height="8" rx="1.5"/><rect x="40" y="32" width="3" height="6" rx="1.5" transform="rotate(-14 41.5 35)"/><rect x="49" y="32" width="3" height="6" rx="1.5" transform="rotate(14 50.5 35)"/></g>
+                <g class="pet-cheeks" fill="#ff8f9f" opacity=".5"><circle cx="26" cy="64" r="4.5"/><circle cx="70" cy="64" r="4.5"/></g>
+                <g class="pet-eyes">
+                  <g class="eyes-open"><g class="pet-look">
+                    <g class="pet-eye"><ellipse cx="35" cy="56" rx="5.4" ry="6.6" fill="#2b1a12"/><circle cx="36.8" cy="53.6" r="2" fill="#fff"/><circle cx="33.6" cy="58.4" r="1" fill="#fff" opacity=".8"/></g>
+                    <g class="pet-eye"><ellipse cx="61" cy="56" rx="5.4" ry="6.6" fill="#2b1a12"/><circle cx="62.8" cy="53.6" r="2" fill="#fff"/><circle cx="59.6" cy="58.4" r="1" fill="#fff" opacity=".8"/></g>
+                  </g></g>
+                  <g class="eyes-happy" fill="none" stroke="#2b1a12" stroke-width="3" stroke-linecap="round"><path d="M29.5 58 q5.5 -8 11 0"/><path d="M55.5 58 q5.5 -8 11 0"/></g>
+                  <g class="eyes-closed" fill="none" stroke="#2b1a12" stroke-width="2.8" stroke-linecap="round"><path d="M29.5 57 q5.5 4.5 11 0"/><path d="M55.5 57 q5.5 4.5 11 0"/></g>
+                </g>
+                <path d="M45.2 63.2 h5.6 l-2.8 3.4 z" fill="#d9696f" stroke="#d9696f" stroke-width="1.4" stroke-linejoin="round"/>
+                <g class="pet-mouths" fill="none" stroke="#7a3f2a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path class="m-cat" d="M42 69 q3 3.4 6 0 q3 3.4 6 0"/>
+                  <ellipse class="m-o" cx="48" cy="70.5" rx="3" ry="3.6" fill="#7a3f2a"/>
+                  <path class="m-big" d="M41.5 67.5 q6.5 9.5 13 0 z" fill="#7a3f2a"/>
+                  <path class="m-sad" d="M42.5 72 q5.5 -4.5 11 0"/>
+                </g>
+                <g class="pet-whiskers" stroke="#c9895b" stroke-width="1.5" stroke-linecap="round" opacity=".75"><path d="M22 60 L10 57"/><path d="M22 65 L10 66"/><path d="M74 60 L86 57"/><path d="M74 65 L86 66"/></g>
+                <ellipse class="pet-paw l" cx="34" cy="86" rx="8.5" ry="5.2" fill="#fff1de" stroke="#f2a165" stroke-width="1.5"/>
+                <ellipse class="pet-paw r" cx="62" cy="86" rx="8.5" ry="5.2" fill="#fff1de" stroke="#f2a165" stroke-width="1.5"/>
+              </g>
+              <g class="fx fx-listen" fill="#7aa2ff"><rect class="bar" x="38" y="2" width="4.5" height="14" rx="2.2"/><rect class="bar" x="45.8" y="2" width="4.5" height="14" rx="2.2"/><rect class="bar" x="53.6" y="2" width="4.5" height="14" rx="2.2"/></g>
+              <g class="fx fx-think" fill="#ffd166"><circle class="dot" cx="38" cy="8" r="3"/><circle class="dot" cx="48" cy="8" r="3"/><circle class="dot" cx="58" cy="8" r="3"/></g>
+              <g class="fx fx-happy" fill="#ffd166"><path class="sp" d="M14 20 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z"/><path class="sp" d="M82 14 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 z"/><path class="sp" d="M78 36 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2 z"/></g>
+              <g class="fx fx-sad"><path d="M78 24 q5 7 0 11 q-5 -4 0 -11 z" fill="#7ec8ff"/></g>
+              <g class="fx fx-sleep" fill="#9aa3b5" font-family="ui-rounded, system-ui, sans-serif" font-weight="700"><text class="z" x="68" y="26" font-size="13">z</text><text class="z" x="78" y="14" font-size="10">z</text><text class="z" x="86" y="5" font-size="8">z</text></g>
+            </svg>
+          </button>
         </div>
       </section>
     </main>

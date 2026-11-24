@@ -1,7 +1,13 @@
-import { anthropicAgent } from './anthropic.js';
-import { openaiCompatAgent } from './openaiCompat.js';
-import { claudeCliAgent, codexCliAgent, findBinary } from './cli.js';
-import { mockAgent } from './mock.js';
+import { claudeCliAgent, codexCliAgent, antigravityCliAgent, findBinary } from './cli.js';
+
+// What a Claude Code worker may do in "Edit files" mode. Beyond file tools it may run and test the code
+// (node, npm test / run scripts, pytest) so it can check its own work, but not arbitrary shell commands.
+// Override with CLAUDE_CLI_TOOLS in .env (use "Full access" mode in the composer for everything).
+const DEFAULT_CLAUDE_TOOLS = [
+  'Read', 'Write', 'Edit', 'Glob', 'Grep',
+  'Bash(node:*)', 'Bash(npm test:*)', 'Bash(npm run test:*)', 'Bash(npm run build:*)', 'Bash(npm run lint:*)',
+  'Bash(python3 -m pytest:*)', 'Bash(pytest:*)', 'Bash(git status:*)', 'Bash(git diff:*)',
+].join(',');
 
 // To add a new agent: add one entry here. `run({system, prompt, meta}) -> Promise<string>`.
 // kind: 'api' = pay-per-token API key, 'cli' = a command-line tool you are logged into, 'demo' = fake.
@@ -16,7 +22,7 @@ const DEFINITIONS = [
     modelEnv: 'CLAUDE_CLI_MODEL',
     hint: 'Install Claude Code (npm i -g @anthropic-ai/claude-code), run `claude` once to log in, then restart.',
     make: ({ bin, env }) =>
-      claudeCliAgent({ bin, tools: env.CLAUDE_CLI_TOOLS || 'Read,Write,Edit,Glob,Grep' }),
+      claudeCliAgent({ bin, tools: env.CLAUDE_CLI_TOOLS || DEFAULT_CLAUDE_TOOLS }),
   },
   {
     id: 'codex',
@@ -29,44 +35,15 @@ const DEFINITIONS = [
     make: ({ bin }) => codexCliAgent({ bin }),
   },
   {
-    id: 'claude',
-    label: 'Claude (API)',
-    kind: 'api',
-    envKey: 'ANTHROPIC_API_KEY',
-    modelEnv: 'CLAUDE_MODEL',
-    model: 'claude-sonnet-5-5',
-    make: ({ apiKey, model }) => anthropicAgent({ apiKey, model }),
+    id: 'antigravity',
+    label: 'Antigravity (subscription)',
+    kind: 'cli',
+    bin: 'agy',
+    binEnv: 'ANTIGRAVITY_BIN',
+    modelEnv: 'ANTIGRAVITY_CLI_MODEL',
+    hint: 'Install Antigravity and make sure the `agy` command is on your PATH (or set ANTIGRAVITY_BIN in .env), sign in once, then restart.',
+    make: ({ bin }) => antigravityCliAgent({ bin }),
   },
-  {
-    id: 'chatgpt',
-    label: 'ChatGPT (API)',
-    kind: 'api',
-    envKey: 'OPENAI_API_KEY',
-    modelEnv: 'OPENAI_MODEL',
-    model: 'gpt-4o',
-    make: ({ apiKey, model }) => openaiCompatAgent({ apiKey, model, baseUrl: 'https://api.openai.com/v1', name: 'OpenAI' }),
-  },
-  {
-    id: 'kimi',
-    label: 'Kimi',
-    kind: 'api',
-    envKey: 'MOONSHOT_API_KEY',
-    modelEnv: 'KIMI_MODEL',
-    model: 'kimi-k2-0905-preview',
-    make: ({ apiKey, model }) => openaiCompatAgent({ apiKey, model, baseUrl: 'https://api.moonshot.ai/v1', name: 'Kimi' }),
-  },
-  {
-    id: 'gemini',
-    label: 'Gemini',
-    kind: 'api',
-    envKey: 'GEMINI_API_KEY',
-    modelEnv: 'GEMINI_MODEL',
-    model: 'gemini-2.5-pro',
-    make: ({ apiKey, model }) =>
-      openaiCompatAgent({ apiKey, model, baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', name: 'Gemini' }),
-  },
-  { id: 'demo-a', label: 'Demo agent A', kind: 'demo', model: 'no key needed', make: () => mockAgent() },
-  { id: 'demo-b', label: 'Demo agent B', kind: 'demo', model: 'no key needed', make: () => mockAgent() },
 ];
 
 /** Returns { [id]: { id, label, kind, model, available, hint, cli, run } } */
@@ -106,6 +83,6 @@ export function publicAgentInfo(agents) {
 /** Pick the broker: explicit choice, else the first available real agent, else a demo agent. */
 export function pickBroker(agents, preferred) {
   if (preferred && agents[preferred]?.available) return preferred;
-  const order = ['claude', 'claude-code', 'chatgpt', 'codex', 'kimi', 'gemini', 'demo-a'];
-  return order.find((id) => agents[id]?.available) || 'demo-a';
+  const order = ['claude-code', 'codex', 'antigravity'];
+  return order.find((id) => agents[id]?.available) || 'claude-code';
 }

@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delta · One prompt. A whole squad of AI agents.</title>
+  <meta name="description" content="Delta is mission control for your AI agents. A broker plans the work, hands it to Claude Code, Codex, Gemini and friends, makes them review each other, and merges one clean answer into your real repo.">
+  <meta name="theme-color" content="#07060a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 30 28H2Z' fill='%23d4ff3a'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap">
+  <link rel="stylesheet" href="/assets/site/reactbits.css">
+  <link rel="stylesheet" href="/assets/site/site.css">
+</head>
+<body class="site">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- ============ NAV (React Bits: PillNav + StarBorder) ============ -->
+  <header class="nav-shell">
+    <a class="brand" href="/platform" aria-label="Delta home">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6 15.7M13 7.3l5 8.4M7.5 18h9"/></svg>
+      <span>Delta</span>
+    </a>
+    <nav class="pill-nav" aria-label="Main">
+      <a class="pill" href="#how">How it works</a>
+      <a class="pill" href="#squad">Squad</a>
+      <a class="pill" href="#features">Platform</a>
+      <a class="pill" href="#screens">Screens</a>
+      <a class="pill" href="#start">Start</a>
+    </nav>
+    <a class="star-border btn-star" href="/login" data-star>Sign in</a>
+  </header>
+
+  <main id="main">
+    <!-- ============ HERO (React Bits: Prism, ShinyText, SplitText, RotatingText, SpecularButton) ============ -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-bg" id="prism" aria-hidden="true"></div>
+      <div class="hero-fade" aria-hidden="true"></div>
+
+      <div class="hero-inner">
+        <a class="announce" href="#how" data-reveal>
+          <span class="announce-tag">NEW</span>
+          <span class="shiny">The broker now picks the model + effort for every step</span>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </a>
+
+        <h1 class="hero-title" id="hero-title">
+          <span class="line" data-split>One prompt.</span>
+          <span class="line"><span data-split data-split-start="380">A whole squad that</span> <span class="rot-pill"><span id="rot">ships it.</span></span></span>
+        </h1>
+
+        <p class="hero-sub" data-reveal data-delay="500">
+          Delta is mission control for your AI agents. A <b>broker</b> plans the work, hands it to Claude Code, Codex, Gemini and friends,
+          makes them review each other, and merges one clean answer into your real repo.
+        </p>
+
+        <div class="hero-ctas" data-reveal data-delay="650">
+          <a class="btn-lime specular" href="/login">
+            <span>Launch Delta</span>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="btn-glass" href="#demo">
+            <span class="play" aria-hidden="true"></span>
+            Watch the squad work
+          </a>
+        </div>
+
+        <ul class="hero-meta" data-reveal data-delay="800">
+          <li>Runs on your machine</li>
+          <li>Uses your Claude + ChatGPT subscriptions</li>
+          <li>Real terminals, real repo</li>
+        </ul>
+      </div>
+
+      <span class="sticker s1" aria-hidden="true">no cap, real terminals</span>
+      <span class="sticker s2" aria-hidden="true">5 agents · 1 brain</span>
+      <span class="sticker s3" aria-hidden="true">✦ zero tab-switching</span>
+    </section>
+
+    <!-- ============ PRODUCT DEMO (React Bits: ScrollExpand, LatticeLoader) ============ -->
+    <section class="demo" id="demo" aria-label="Delta product demo">
+      <div class="expand-frame" id="expand">
+        <div class="mock mock-broker" role="img" aria-label="Animated preview of Delta: the broker splits a task across four agents, lights travel between them as they delegate and report.">
+          <div class="win-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="win-url">localhost:3000</span>
+            <span class="win-status"><span class="lattice" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="working">4 agents working</span></span>
+          </div>
+          <div class="win-body">
+            <aside class="m-side">
+              <div class="m-brand"><span class="tri"></span>Delta</div>
+              <div class="m-new">+ New task</div>
+              <div class="m-label">Threads</div>
+              <div class="m-thread active"><span class="live"></span>Google sign-in + tests</div>
+              <div class="m-thread">Fix flaky CI <span class="needs">needs you</span></div>
+              <div class="m-thread">Landing page v2</div>
+              <div class="m-thread">Refactor stage.js</div>
+              <div class="m-thread dim">Nightly: dependency audit</div>
+              <div class="m-side-foot">⌘ Terminal workspace</div>
+            </aside>
+
+            <div class="m-main">
+              <div class="m-msg user">Add Google sign-in to the API and cover it with tests. Don't break the session flow.</div>
+              <div class="m-graph">
+                <svg viewBox="0 0 640 260" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="wire" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#d4ff3a" stop-opacity=".7"/>
+                      <stop offset="1" stop-color="#8b5cf6" stop-opacity=".35"/>
+                    </linearGradient>
+                  </defs>
+                  <path id="w1" class="wire" d="M320 62 C320 140, 77 120, 77 200"/>
+                  <path id="w2" class="wire" d="M320 62 C320 140, 237 130, 237 200"/>
+                  <path id="w3" class="wire" d="M320 62 C320 140, 403 130, 403 200"/>
+                  <path id="w4" class="wire" d="M320 62 C320 140, 563 120, 563 200"/>
+                  <!-- delegating (down) -->
+                  <circle r="4" class="spark down"><animateMotion dur="2.4s" repeatCount="indefinite" begin="0s"><mpath href="#w1"/></animateMotion></circle>
+                  <circle r="4" class="spark down"><animateMotion dur="2.4s" repeatCount="indefinite" begin=".6s"><mpath href="#w2"/></animateMotion></circle>
+                  <circle r="4" class="spark down"><animateMotion dur="2.4s" repeatCount="indefinite" begin="1.2s"><mpath href="#w3"/></animateMotion></circle>
+                  <circle r="4" class="spark down"><animateMotion dur="2.4s" repeatCount="indefinite" begin="1.8s"><mpath href="#w4"/></animateMotion></circle>
+                  <!-- reporting / asking (up) -->
+                  <circle r="3.5" class="spark up"><animateMotion dur="3.1s" repeatCount="indefinite" begin=".9s" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#w2"/></animateMotion></circle>
+                  <circle r="3.5" class="spark up"><animateMotion dur="3.1s" repeatCount="indefinite" begin="2s" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#w4"/></animateMotion></circle>
+                  <circle r="3.5" class="spark ask"><animateMotion dur="2.8s" repeatCount="indefinite" begin="1.4s" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#w3"/></animateMotion></circle>
+                </svg>
+                <div class="node broker" style="--x:50%;--y:16%">
+                  <span class="node-ring" aria-hidden="true"></span>
+                  <b>Broker</b><small data-status="broker">planning 4 steps…</small>
+                </div>
+                <div class="node agent" style="--x:12%;--y:84%;--c:#ff8a3d"><b>Claude Code</b><small data-status="claude">editing auth.ts</small></div>
+                <div class="node agent" style="--x:37%;--y:84%;--c:#3ee6ff"><b>Codex</b><small data-status="codex">writing tests</small></div>
+                <div class="node agent" style="--x:63%;--y:84%;--c:#a78bfa"><b>Gemini</b><small data-status="gemini">researching OAuth</small></div>
+                <div class="node agent" style="--x:88%;--y:84%;--c:#ff5bd8"><b>Kimi</b><small data-status="kimi">reviewing</small></div>
+              </div>
+              <ol class="m-log" id="mlog" aria-hidden="true"></ol>
+              <div class="m-composer"><span class="m-type" id="mtype"></span><kbd>/plan</kbd><span class="m-send" aria-hidden="true">↑</span></div>
+            </div>
+
+            <aside class="m-term" aria-hidden="true">
+              <div class="m-term-head">Terminals <span>3</span></div>
+              <div class="m-tbox"><div class="m-tname"><i style="--c:#ff8a3d"></i>claude · edit files</div><pre data-term="0"></pre></div>
+              <div class="m-tbox"><div class="m-tname"><i style="--c:#3ee6ff"></i>codex · edit files</div><pre data-term="1"></pre></div>
+              <div class="m-tbox"><div class="m-tname"><i style="--c:#a78bfa"></i>gemini · web research</div><pre data-term="2"></pre></div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TOOLS (React Bits: LogoLoop) ============ -->
+    <section class="tools" id="tools" aria-labelledby="tools-title">
+      <p class="eyebrow" id="tools-title" data-reveal>Plugs into the tools you already pay for</p>
+      <div class="logoloop" id="logoloop">
+        <div class="logoloop-track">
+          <ul class="logoloop-list">
+            <li><span class="lg" style="--c:#ff8a3d">✳</span>Claude Code</li>
+            <li><span class="lg" style="--c:#3ee6ff">◎</span>Codex CLI</li>
+            <li><span class="lg" style="--c:#a78bfa">✦</span>Gemini CLI</li>
+            <li><span class="lg" style="--c:#ff5bd8">☾</span>Kimi</li>
+            <li><span class="lg" style="--c:#4cc38a">◐</span>ChatGPT</li>
+            <li><span class="lg" style="--c:#ff8a3d">◆</span>Claude API</li>
+            <li><span class="lg" style="--c:#f05133">⑂</span>Git worktrees</li>
+            <li><span class="lg" style="--c:#d4ff3a">▮</span>xterm.js</li>
+            <li><span class="lg" style="--c:#8b5cf6">⌁</span>node-pty</li>
+            <li><span class="lg" style="--c:#3ee6ff">⇄</span>WebSockets</li>
+            <li><span class="lg" style="--c:#fff">#</span>Markdown</li>
+            <li><span class="lg" style="--c:#d4ff3a">Δ</span>AGENTS.md</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VELOCITY BAND (React Bits: ScrollVelocity) ============ -->
+    <section class="velocity" id="velocity" aria-label="Plan, delegate, review, merge, ship">
+      <div class="velocity-row" data-dir="1"><div class="velocity-track"><span>PLAN <i>✦</i> DELEGATE <i>✦</i> REVIEW <i>✦</i> MERGE <i>✦</i> SHIP <i>✦</i>&nbsp;</span></div></div>
+      <div class="velocity-row outline" data-dir="-1"><div class="velocity-track"><span>NO 14 CHATBOT TABS <i>✦</i> NO COPY-PASTE <i>✦</i> NO VIBES-ONLY CODE <i>✦</i>&nbsp;</span></div></div>
+    </section>
+
+    <!-- ============ HOW IT WORKS (React Bits: ScrollStack) ============ -->
+    <section class="how" id="how" aria-labelledby="how-title">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>How it works</p>
+        <h2 id="how-title" data-reveal data-delay="80">You talk to one broker.<br><span class="grad">It runs the whole team.</span></h2>
+        <p class="lede" data-reveal data-delay="160">Workers never talk to each other directly. The broker plans, routes questions, and refuses to merge anything nobody reviewed.</p>
+      </div>
+
+      <div class="stack" id="stack">
+        <article class="stack-card" style="--accent:#d4ff3a">
+          <div class="stack-copy">
+            <span class="step">01</span>
+            <h3>Plan</h3>
+            <p>The broker reads its team notes, then splits your task into subtasks. Research first if the topic needs it. Light model for easy parts, the heavy hitter for hard ones.</p>
+            <span class="chip">Plan first: approve before anything runs</span>
+          </div>
+          <div class="stack-art art-plan" aria-hidden="true"><pre data-plan></pre></div>
+        </article>
+
+        <article class="stack-card" style="--accent:#3ee6ff">
+          <div class="stack-copy">
+            <span class="step">02</span>
+            <h3>Work, in parallel</h3>
+            <p>Agents run side by side wherever dependencies allow. Need info? A worker asks the broker, and the broker fetches it from whoever knows.</p>
+            <span class="chip">[[REQUEST_INFO]] relays, never direct DMs</span>
+          </div>
+          <div class="stack-art art-race" aria-hidden="true">
+            <div class="lane" style="--c:#ff8a3d;--d:2.6s"><b>Claude Code</b><span class="bar"><i></i></span></div>
+            <div class="lane" style="--c:#3ee6ff;--d:3.4s"><b>Codex</b><span class="bar"><i></i></span></div>
+            <div class="lane" style="--c:#a78bfa;--d:2.1s"><b>Gemini</b><span class="bar"><i></i></span></div>
+            <div class="lane" style="--c:#ff5bd8;--d:3.9s"><b>Kimi</b><span class="bar"><i></i></span></div>
+            <div class="relay">kimi → broker → claude: <em>"which callback URL?"</em></div>
+          </div>
+        </article>
+
+        <article class="stack-card" style="--accent:#ff5bd8">
+          <div class="stack-copy">
+            <span class="step">03</span>
+            <h3>Review</h3>
+            <p>A <em>different</em> agent reviews every step. Command-line reviewers open the real files read-only. Not good enough? It goes back once with notes.</p>
+            <span class="chip">Lowkey the best code reviewer is another AI</span>
+          </div>
+          <div class="stack-art art-review" aria-hidden="true">
+            <div class="code">
+              <span><i>12</i>export async function googleCallback(req) {</span>
+              <span class="bad"><i>13</i>  const token = req.query.code</span>
+              <span class="good"><i>13</i>  const token = await exchange(req.query.code)</span>
+              <span><i>14</i>  return createSession(token)</span>
+            </div>
+            <span class="stamp">APPROVED</span>
+          </div>
+        </article>
+
+        <article class="stack-card" style="--accent:#8b5cf6">
+          <div class="stack-copy">
+            <span class="step">04</span>
+            <h3>Merge &amp; ship</h3>
+            <p>Everything lands in one answer: <code>final/result.md</code>, plus a list of every file created, changed or deleted in your folder. Undo any message in a click.</p>
+            <span class="chip">Checkpoint before every message</span>
+          </div>
+          <div class="stack-art art-merge" aria-hidden="true">
+            <div class="files">
+              <span class="a">A</span> src/auth/google.ts
+              <span class="m">M</span> src/server.ts
+              <span class="a">A</span> tests/auth.spec.ts
+              <span class="m">M</span> README.md
+            </div>
+            <div class="merge-bar"><i></i><b>4 files · 3 agents · 1 answer</b></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ SQUAD (React Bits: TiltedCard + GlareHover) ============ -->
+    <section class="squad" id="squad" aria-labelledby="squad-title">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>Pick your squad</p>
+        <h2 id="squad-title" data-reveal data-delay="80">Every agent has a <span class="grad">main-character</span> skill.</h2>
+        <p class="lede" data-reveal data-delay="160">Subscription agents edit your real files. API agents advise. Demo agents need zero keys, so you can try the whole flow in a minute.</p>
+      </div>
+      <div class="cards" id="cards">
+        <article class="tcard mythic" style="--c:#d4ff3a" data-reveal>
+          <div class="tcard-inner"><span class="glare" aria-hidden="true"></span>
+            <span class="rarity">Mythic</span><span class="avatar">Δ</span>
+            <h3>Broker</h3><p class="role">The boss</p>
+            <ul><li><b>Plans</b> &amp; splits</li><li><b>Picks</b> model + effort</li><li><b>Reviews</b> &amp; merges</li></ul>
+          </div>
+        </article>
+        <article class="tcard" style="--c:#ff8a3d" data-reveal data-delay="60">
+          <div class="tcard-inner"><span class="glare" aria-hidden="true"></span>
+            <span class="rarity">Legendary</span><span class="avatar">✳</span>
+            <h3>Claude Code</h3><p class="role">The builder</p>
+            <ul><li><b>Edits</b> real files</li><li><b>Runs on</b> your Claude plan</li><li><b>Reviews</b> read-only</li></ul>
+          </div>
+        </article>
+        <article class="tcard" style="--c:#3ee6ff" data-reveal data-delay="120">
+          <div class="tcard-inner"><span class="glare" aria-hidden="true"></span>
+            <span class="rarity">Legendary</span><span class="avatar">◎</span>
+            <h3>Codex</h3><p class="role">The closer</p>
+            <ul><li><b>Edits</b> real files</li><li><b>Runs on</b> your ChatGPT plan</li><li><b>Knows</b> its model catalog</li></ul>
+          </div>
+        </article>
+        <article class="tcard" style="--c:#a78bfa" data-reveal data-delay="180">
+          <div class="tcard-inner"><span class="glare" aria-hidden="true"></span>
+            <span class="rarity">Epic</span><span class="avatar">✦</span>
+            <h3>Gemini</h3><p class="role">The researcher</p>
+            <ul><li><b>Advises</b> via API</li><li><b>CLI</b> in terminals</li><li><b>Digs</b> before you build</li></ul>
+          </div>
+        </article>
+        <article class="tcard" style="--c:#ff5bd8" data-reveal data-delay="240">
+          <div class="tcard-inner"><span class="glare" aria-hidden="true"></span>
+            <span class="rarity">Epic</span><span class="avatar">☾</span>
+            <h3>Kimi + ChatGPT</h3><p class="role">The second opinions</p>
+            <ul><li><b>Advise</b> via API</li><li><b>Review</b> each other</li><li><b>Break</b> ties</li></ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ FEATURES (React Bits: MagicBento, CountUp) ============ -->
+    <section class="features" id="features" aria-labelledby="features-title">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>The platform</p>
+        <h2 id="features-title" data-reveal data-delay="80">Everything a squad needs.<br><span class="grad">Nothing that slows you down.</span></h2>
+      </div>
+
+      <div class="bento" id="bento">
+        <article class="bento-card b-term" data-reveal>
+          <header><span class="tag">Terminal workspace</span><h3>Real terminals. Not cosplay.</h3>
+            <p>Open Shell, Claude Code, Codex and Gemini side by side in one folder. Send one prompt to all of them, or just one.</p></header>
+          <div class="mini-terms" aria-hidden="true">
+            <div class="mt"><span class="mt-h" style="--c:#d4ff3a">shell</span><pre data-mini="0"></pre></div>
+            <div class="mt"><span class="mt-h" style="--c:#ff8a3d">claude</span><pre data-mini="1"></pre></div>
+            <div class="mt"><span class="mt-h" style="--c:#3ee6ff">codex</span><pre data-mini="2"></pre></div>
+            <div class="mt"><span class="mt-h" style="--c:#a78bfa">gemini</span><pre data-mini="3"></pre></div>
+          </div>
+          <div class="broadcast" aria-hidden="true"><span>Send to</span><b>all terminals</b><span class="caret-blink">run the tests and fix what fails</span><i>↵</i></div>
+        </article>
+
+        <article class="bento-card b-undo" data-reveal data-delay="60">
+          <header><span class="tag">Undo</span><h3>Ctrl-Z for agents</h3><p>Every message checkpoints your folder. Roll back a file or a whole message.</p></header>
+          <div class="timeline" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="now"></i><span class="rewind">↺</span></div>
+        </article>
+
+        <article class="bento-card b-git" data-reveal data-delay="120">
+          <header><span class="tag">Git</span><h3>Own branch, zero mess</h3><p>Tick “isolated worktree” and the task runs on its own branch.</p></header>
+          <svg class="branch" viewBox="0 0 220 80" aria-hidden="true">
+            <path class="main-line" d="M8 60 H212"/>
+            <path class="feat-line" d="M40 60 C70 60, 70 22, 100 22 H150 C180 22, 180 60, 200 60"/>
+            <circle cx="40" cy="60" r="5"/><circle cx="100" cy="22" r="5" class="f"/><circle cx="150" cy="22" r="5" class="f"/><circle cx="200" cy="60" r="6" class="m"/>
+            <text x="102" y="12">ad/7f3c</text>
+          </svg>
+        </article>
+
+        <article class="bento-card b-ask" data-reveal data-delay="60">
+          <header><span class="tag">Human in the loop</span><h3>It asks before it guesses</h3><p>Stuck? The broker pings you with one clear question. Answer in the same box.</p></header>
+          <div class="toast" aria-hidden="true"><span class="toast-dot"></span><div><b>Broker needs you</b><small>Keep the old /session route or replace it?</small></div></div>
+        </article>
+
+        <article class="bento-card b-plan" data-reveal data-delay="120">
+          <header><span class="tag">Plan first</span><h3>See the plan. Then say go.</h3><p>Flip it on and the broker waits for your OK.</p></header>
+          <span class="squish" aria-hidden="true"><i></i></span>
+        </article>
+
+        <article class="bento-card b-zero" data-reveal data-delay="180">
+          <header><span class="tag">Subscriptions</span><h3>Your plans, not an API bill</h3></header>
+          <div class="big-num"><span>$</span><span class="countup" data-from="2480" data-to="0" data-duration="2600">0</span></div>
+          <p class="fine">Claude Code + Codex workers run on the CLIs you're already logged into.</p>
+        </article>
+
+        <article class="bento-card b-diff" data-reveal data-delay="60">
+          <header><span class="tag">Changes</span><h3>Every edit, diffed live</h3><p>Colored diffs per file. Discard one, keep the rest.</p></header>
+          <div class="diff" aria-hidden="true">
+            <span class="d-file">src/server.ts</span>
+            <span class="del">- app.use(session())</span>
+            <span class="add">+ app.use(session({ rolling: true }))</span>
+            <span class="add">+ app.use('/auth', googleAuth)</span>
+            <span class="ctx">  app.listen(PORT)</span>
+          </div>
+        </article>
+
+        <article class="bento-card b-sched" data-reveal data-delay="120">
+          <header><span class="tag">Schedules</span><h3>Runs while you sleep</h3><p>Recurring tasks, unattended. Wake up to a report.</p></header>
+          <div class="clock" aria-hidden="true"><i class="h"></i><i class="m"></i><span>02:00</span></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ SCREENS (React Bits: CardSwap) ============ -->
+    <section class="screens" id="screens" aria-labelledby="screens-title">
+      <div class="screens-copy">
+        <p class="eyebrow" data-reveal>Inside Delta</p>
+        <h2 id="screens-title" data-reveal data-delay="80">Every screen built for <span class="grad">flow state.</span></h2>
+        <ul class="screen-list" id="screen-list">
+          <li data-i="0"><b>Terminal workspace</b><span>Launch a team of terminals, broadcast one prompt.</span></li>
+          <li data-i="1"><b>Changes</b><span>See exactly what each agent touched.</span></li>
+          <li data-i="2"><b>Team notes</b><span>What the broker knows about every agent.</span></li>
+          <li data-i="3"><b>Plan review</b><span>Approve the plan before a single file changes.</span></li>
+        </ul>
+        <p class="hint">Tap the stack to shuffle →</p>
+      </div>
+
+      <div class="swap" id="swap" role="group" aria-label="Delta screens, tap to shuffle">
+        <div class="swap-card scr-term">
+          <div class="scr-bar"><span class="dots"><i></i><i></i><i></i></span>Terminal workspace · ~/code/delta</div>
+          <div class="scr-grid">
+            <div><em style="--c:#ff8a3d">claude</em><p>✓ Read 14 files<br>✎ Editing src/auth/google.ts<br><span class="ok">+42 −3</span></p></div>
+            <div><em style="--c:#3ee6ff">codex</em><p>› npm test<br><span class="ok">PASS</span> tests/auth.spec.ts<br><span class="ok">PASS</span> tests/session.spec.ts</p></div>
+            <div><em style="--c:#a78bfa">gemini</em><p>Searching: OAuth PKCE best practice…<br>3 sources found</p></div>
+            <div><em style="--c:#d4ff3a">shell</em><p>$ git status<br>4 files changed<br>$ <span class="cur"></span></p></div>
+          </div>
+        </div>
+        <div class="swap-card scr-diff">
+          <div class="scr-bar"><span class="dots"><i></i><i></i><i></i></span>Changes · message 3</div>
+          <div class="scr-split">
+            <ul><li class="on"><span class="a">A</span>google.ts</li><li><span class="m">M</span>server.ts</li><li><span class="a">A</span>auth.spec.ts</li><li><span class="m">M</span>README.md</li></ul>
+            <div class="scr-code">
+              <span class="ctx">1  import { OAuth2 } from './oauth'</span>
+              <span class="add">2+ export const google = new OAuth2({</span>
+              <span class="add">3+   clientId: process.env.GOOGLE_ID,</span>
+              <span class="add">4+   redirect: '/auth/google/cb',</span>
+              <span class="add">5+ })</span>
+              <span class="del">6− // TODO: auth</span>
+              <span class="btns"><b>Discard file</b><b class="hl">Undo message</b></span>
+            </div>
+          </div>
+        </div>
+        <div class="swap-card scr-team">
+          <div class="scr-bar"><span class="dots"><i></i><i></i><i></i></span>Team notes</div>
+          <div class="scr-team-grid">
+            <div style="--c:#ff8a3d"><b>Claude Code</b><span>models: opus · sonnet · haiku</span><span>effort: low → high</span><i>edits files</i></div>
+            <div style="--c:#3ee6ff"><b>Codex</b><span>catalog: synced from CLI</span><span>effort: from its catalog</span><i>edits files</i></div>
+            <div style="--c:#a78bfa"><b>Gemini</b><span>model: set in .env</span><span>web research</span><i>advises</i></div>
+            <div style="--c:#ff5bd8"><b>Kimi</b><span>model: set in .env</span><span>second opinion</span><i>advises</i></div>
+          </div>
+        </div>
+        <div class="swap-card scr-plan">
+          <div class="scr-bar"><span class="dots"><i></i><i></i><i></i></span>Plan · waiting for you</div>
+          <div class="scr-plan-body">
+            <p class="q">Broker's plan for “Google sign-in + tests”</p>
+            <label><span class="box on"></span>Research OAuth callback flow <em>gemini · low</em></label>
+            <label><span class="box on"></span>Implement provider + routes <em>claude · high</em></label>
+            <label><span class="box on"></span>Write auth + session tests <em>codex · medium</em></label>
+            <label><span class="box"></span>Review all diffs read-only <em>kimi</em></label>
+            <span class="btns"><b>Edit plan</b><b class="hl">Approve &amp; run</b></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STATS (React Bits: CountUp) ============ -->
+    <section class="stats" aria-label="Delta in numbers">
+      <div class="stat" data-reveal><b><span class="countup" data-to="12">12</span></b><span>terminals live at once</span></div>
+      <div class="stat" data-reveal data-delay="80"><b><span class="countup" data-to="5">5</span></b><span>undo checkpoints per thread</span></div>
+      <div class="stat" data-reveal data-delay="160"><b><span class="countup" data-to="4">4</span></b><span>phases: plan · work · review · merge</span></div>
+      <div class="stat" data-reveal data-delay="240"><b>0</b><span>API keys needed to try it (demo agents)</span></div>
+    </section>
+
+    <!-- ============ QUICKSTART (React Bits: TextType) ============ -->
+    <section class="start" id="start" aria-labelledby="start-title">
+      <div class="start-copy">
+        <p class="eyebrow" data-reveal>Quickstart</p>
+        <h2 id="start-title" data-reveal data-delay="80">Live in <span class="grad">30 seconds.</span></h2>
+        <p class="lede" data-reveal data-delay="160">It runs on your own machine, only reachable from your computer by default. Your code never leaves unless an agent you picked sends it.</p>
+      </div>
+      <div class="term-card" data-reveal data-delay="120">
+        <div class="scr-bar"><span class="dots"><i></i><i></i><i></i></span>zsh · ~/delta</div>
+        <div class="term-body" id="quick" aria-label="npm install, then npm start, then open localhost:3000"></div>
+      </div>
+    </section>
+
+    <!-- ============ FINAL CTA (React Bits: Grainient, DecryptedText, HoldButton) ============ -->
+    <section class="final" aria-labelledby="final-title">
+      <div class="final-panel">
+        <div class="final-bg" id="grain" aria-hidden="true"></div>
+        <div class="final-inner">
+          <h2 id="final-title" class="decrypt">Your squad is waiting.</h2>
+          <p>Hold the button. Feel the power. Then go ship something.</p>
+          <button type="button" class="hold-button hold-button--lg" id="hold" data-phase="idle" data-glow="true" data-direction="right"
+            style="--hb-bg:#0b0a10;--hb-fill:#d4ff3a;--hb-text:#f6f4f9;--hb-fill-text:#0b0a10;--hb-radius:999px;--hb-wave:8px" aria-describedby="hold-hint">
+            <span class="hold-button__pulse" aria-hidden="true"></span>
+            <span class="hold-button__label"><span class="hold-button__idle">Hold to launch Delta</span><span class="hold-button__done">Launching…</span></span>
+            <span class="hold-button__clip" aria-hidden="true">
+              <span class="hold-button__fill"><span class="hold-button__label hold-button__label--fill"><span class="hold-button__idle">Hold to launch Delta</span><span class="hold-button__done">Launching…</span></span></span>
+              <span class="hold-button__crest"><span class="hold-button__label hold-button__label--fill"><span class="hold-button__idle">Hold to launch Delta</span><span class="hold-button__done">Launching…</span></span></span>
+            </span>
+            <span id="hold-hint" class="hold-button__sr">Press and hold for 1.6 seconds to open the sign-in page</span>
+          </button>
+          <a class="final-alt" href="/login">or just sign in →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ FOOTER (React Bits: TextPressure) ============ -->
+  <footer class="footer">
+    <div class="foot-row">
+      <span>Built for people who ship at 2am.</span>
+      <nav aria-label="Footer"><a href="#how">How it works</a><a href="#features">Platform</a><a href="#screens">Screens</a><a href="/login">Sign in</a></nav>
+    </div>
+    <div class="pressure" id="pressure">DELTA</div>
+  </footer>
+
+  <div class="launch-wipe" id="wipe" aria-hidden="true"></div>
+  <script type="module" src="/assets/site/platform.js"></script>
+</body>
+</html>

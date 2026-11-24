@@ -1,4 +1,4 @@
-# Agentic Dashboard
+# Delta
 
 A dashboard where several AI agents co-work on one task, led by a **broker agent**.
 
@@ -19,6 +19,7 @@ npm start        # or: npm run dev   (restarts itself when the code changes)
 ```
 
 Open http://localhost:3000. Sign in as `admin` with password `8055` (the default). Set `DASHBOARD_PASSWORD` in `.env` to change it.
+The product page is at http://localhost:3000/platform (no sign-in needed). Its animations are vanilla ports of [React Bits](https://reactbits.dev) components in `public/assets/site/`.
 By default only this computer can open the dashboard; set `HOST=0.0.0.0` in `.env` to allow other devices (use a strong password if you do).
 The two **Demo agents** need no keys, so you can try the whole flow immediately.
 Put `[[ask]]` in a task to watch the broker pause and ask you a question.

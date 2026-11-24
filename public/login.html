@@ -3,18 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in · Agentic Dashboard</title>
-  <link rel="stylesheet" href="/assets/style.css">
+  <title>Sign in · Delta</title>
+  <meta name="theme-color" content="#07060a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 30 28H2Z' fill='%23d4ff3a'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap">
+  <link rel="stylesheet" href="/assets/site/reactbits.css">
+  <link rel="stylesheet" href="/assets/site/site.css">
 </head>
-<body class="login-body">
-  <form id="form" class="login-card">
-    <h1>Agentic Dashboard</h1>
-    <p class="muted">Sign in to lead your team of agents.</p>
-    <label>Username <input name="username" autocomplete="username" autofocus required></label>
-    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-    <p id="error" class="error" role="alert"></p>
-    <button type="submit" class="primary">Sign in</button>
-  </form>
-  <script src="/assets/login.js"></script>
+<body class="site">
+  <!-- React Bits: Grainient background -->
+  <div class="signin-bg" id="grain" aria-hidden="true"></div>
+
+  <div class="signin">
+    <section class="signin-story">
+      <a class="brand" href="/platform" aria-label="Delta: back to the platform page">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6 15.7M13 7.3l5 8.4M7.5 18h9"/></svg>
+        <span>Delta</span>
+      </a>
+
+      <div>
+        <!-- React Bits: SplitText -->
+        <h1 data-split>Back to mission control.</h1>
+        <p class="lede">Your squad kept the lights on. Sign in and tell the broker what we're shipping today.</p>
+        <!-- React Bits: LatticeLoader status chips -->
+        <div class="squad-row" aria-label="Agents ready">
+          <span class="squad-chip" style="--c:#d4ff3a"><span class="lattice" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Broker</span>
+          <span class="squad-chip" style="--c:#ff8a3d"><span class="lattice" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Claude Code</span>
+          <span class="squad-chip" style="--c:#3ee6ff"><span class="lattice" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Codex</span>
+          <span class="squad-chip" style="--c:#a78bfa"><span class="lattice" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Gemini</span>
+          <span class="squad-chip" style="--c:#ff5bd8"><span class="lattice" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Kimi</span>
+        </div>
+      </div>
+
+      <div class="signin-foot">
+        <a href="/platform">← The platform</a>
+        <span>Local-first · runs on 127.0.0.1</span>
+      </div>
+    </section>
+
+    <section class="signin-panel">
+      <!-- React Bits: BorderGlow card -->
+      <form id="form" class="auth-card" novalidate>
+        <div class="auth-inner">
+          <div class="auth-head">
+            <span class="status"><span class="lattice" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="greet">Broker online</span></span>
+            <!-- React Bits: DecryptedText -->
+            <h2 id="title">Sign in</h2>
+            <p>Lead your team of agents.</p>
+          </div>
+
+          <label class="field">
+            <input name="username" autocomplete="username" autofocus required placeholder=" " spellcheck="false" autocapitalize="off">
+            <span>Username</span>
+          </label>
+          <label class="field">
+            <input id="password" name="password" type="password" autocomplete="current-password" required placeholder=" ">
+            <span>Password</span>
+            <button type="button" class="peek" id="peek" aria-label="Show password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </label>
+
+          <p id="error" class="auth-error" role="alert"></p>
+
+          <!-- React Bits: SpecularButton + ClickSpark -->
+          <button type="submit" class="btn-lime specular auth-submit" id="submit">
+            <span class="label">Enter Delta</span>
+            <span class="spin" aria-hidden="true"></span>
+            <svg class="arrow" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+
+          <div class="auth-meta">
+            <span>Press <kbd>↵</kbd> to sign in</span>
+            <a href="/platform" class="final-alt">What's Delta?</a>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="welcome" id="welcome" aria-hidden="true">You're in. Let's ship.</div>
+  <script type="module" src="/assets/login.js"></script>
 </body>
 </html>

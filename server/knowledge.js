@@ -14,6 +14,10 @@ import { ROOT } from './config.js';
 
 const FILE = path.join(ROOT, 'data', 'knowledge.json');
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+// The broker may not pick an effort above this (xhigh and max burn tokens fastest). Change with MAX_EFFORT in .env.
+const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+const MAX_EFFORT = EFFORT_ORDER.includes(process.env.MAX_EFFORT) ? process.env.MAX_EFFORT : 'high';
+const allowedEffort = (e) => !EFFORT_ORDER.includes(e) || EFFORT_ORDER.indexOf(e) <= EFFORT_ORDER.indexOf(MAX_EFFORT);
 const ANTHROPIC_DOCS = ['https://docs.anthropic.com/en/docs/about-claude/models/overview'];
 
 // Starting point until the official docs have been read. Marked unverified in the UI.
@@ -25,7 +29,7 @@ const CLAUDE_SEED = [
 ];
 
 const USER_NOTES = [
-  'You told me: Claude Sonnet is best for research, and Claude Opus is best for code implementation. Prefer these unless a task clearly needs something else.',
+  'You told me: Claude Sonnet is best for research, and Claude Opus is best for code implementation. Opus uses the plan limit several times faster than Sonnet, so use Opus only for large, tricky or high-risk implementation; small or routine code is fine on Sonnet.',
 ];
 
 const clean = (s, n = 200) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -109,12 +113,12 @@ function buildAgentEntries({ agents, codex, claudeAliases, savedClaude }) {
     };
   }
 
-  for (const id of ['claude', 'chatgpt', 'kimi', 'gemini']) {
+  for (const id of ['antigravity']) {
     const a = agents[id];
     if (!a?.available) continue;
     entries[id] = {
-      label: a.label, kind: 'api', canSetModel: false, canSetEffort: false, defaultModel: a.model, efforts: [],
-      source: 'Configured in .env (the broker cannot change API models)', verified: true,
+      label: a.label, kind: 'cli', canSetModel: false, canSetEffort: false, defaultModel: a.model, efforts: [],
+      source: 'Uses your Antigravity login (the broker cannot change its model)', verified: true,
       models: [{ id: a.model, label: a.model, description: 'The model set in your .env.', best_for: [], speed: '', efforts: [], verified: true }],
     };
   }
@@ -192,7 +196,7 @@ export function pickModelEffort(knowledge, agentId, model, effort) {
   const efforts = m?.efforts?.length ? m.efforts : entry.efforts;
   return {
     model: m ? m.id : '',
-    effort: entry.canSetEffort && efforts.includes(effort) ? effort : '',
+    effort: entry.canSetEffort && efforts.includes(effort) && allowedEffort(effort) ? effort : '',
   };
 }
 
@@ -209,10 +213,10 @@ export function describeForBroker(knowledge, workerIds, brokerId) {
     if (e.canSetModel) {
       lines.push(`  default model: ${e.defaultModel}; you may set "model" to one of:`);
       for (const m of e.models) {
-        const efforts = m.efforts?.length ? ` [efforts: ${m.efforts.join('/')}]` : '';
+        const efforts = m.efforts?.length ? ` [efforts: ${m.efforts.filter(allowedEffort).join('/')}]` : '';
         lines.push(`    * ${m.id}: ${m.description}${m.best_for?.length ? ` Best for: ${m.best_for.join(', ')}.` : ''}${m.speed ? ` Speed: ${m.speed}.` : ''}${efforts}`);
       }
-      if (e.canSetEffort) lines.push('  "effort" tunes reasoning depth: low = quick and cheap, medium = everyday, high = hard problems; xhigh/max only for the very hardest work.');
+      if (e.canSetEffort) lines.push('  "effort" tunes reasoning depth: low = quick and cheap, medium = everyday (the default choice), high = only for genuinely hard problems. Higher levels are not available.');
     } else {
       lines.push(`  model is fixed (${e.defaultModel}).`);
     }

@@ -66,8 +66,7 @@ async function loadAgents() {
 
   const saved = store.get('ad.agents', null);
   let picked = Array.isArray(saved) ? saved.filter((id) => available.some((a) => a.id === id)) : [];
-  if (!picked.length) picked = available.filter((a) => !a.demo).map((a) => a.id);
-  if (!picked.length) picked = ['demo-a'];
+  if (!picked.length) picked = available.map((a) => a.id);
   state.selected = new Set(picked);
 
   const savedBroker = store.get('ad.broker', '');
@@ -398,15 +397,28 @@ $('archived-btn').addEventListener('click', () => { state.showArchived = !state.
 
 // ---- collapsible sidebar
 function setSidebar(open) {
-  document.querySelector('.layout').classList.toggle('side-collapsed', !open);
-  $('side-open').hidden = open;
+  const layout = document.querySelector('.layout');
+  layout.classList.toggle('side-collapsed', !open);
+  layout.classList.remove('peek');
   store.set('ad.sidebar', open);
 }
 $('side-close').addEventListener('click', () => setSidebar(false));
-$('side-open').addEventListener('click', () => setSidebar(true));
+$('rail-open').addEventListener('click', () => setSidebar(true));
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); setSidebar(document.querySelector('.layout').classList.contains('side-collapsed')); }
 });
+// Collapsed: hovering the rail slides the sidebar over the page; leaving it (after a short grace) slides it back.
+(function () {
+  const layout = document.querySelector('.layout'), rail = $('rail'), side = document.querySelector('.sidebar');
+  let t = null;
+  const peek = (on) => { clearTimeout(t); if (!on) { t = setTimeout(() => layout.classList.remove('peek'), 250); return; } if (layout.classList.contains('side-collapsed')) layout.classList.add('peek'); };
+  // only the icons open the panel, not the empty strip of the rail below them
+  for (const b of rail.querySelectorAll('button')) { b.addEventListener('mouseenter', () => peek(true)); b.addEventListener('mouseleave', () => peek(false)); }
+  side.addEventListener('mouseenter', () => peek(true));
+  side.addEventListener('mouseleave', () => peek(false));
+  side.addEventListener('focusin', () => peek(true));
+  $('rail-new').addEventListener('click', () => { $('new-run').click(); layout.classList.remove('peek'); });
+})();
 setSidebar(store.get('ad.sidebar', true) !== false);
 
 // ============================================================ thread view
@@ -500,7 +512,7 @@ function buildTurn(t) {
 
   // One line that says what is happening (or what happened), plus a toggle for the picture.
   if (!d.direct || running) {
-    const names = d.workerOrder.map(labelOf).join(', ');
+    const names = d.workerOrder.filter((id) => d.ran.includes(id)).map(labelOf).join(', ');
     const summary = running
       ? (d.status === 'waiting' ? 'Waiting for your answer' : `${d.broker.note}…`)
       : `Worked with ${names || 'the team'} · ${d.steps.length} ${d.steps.length === 1 ? 'step' : 'steps'} · ${fmtSeconds(d.seconds)}`;
@@ -725,7 +737,7 @@ $('thread-export').addEventListener('click', () => { if (state.runId) location.h
 // ---- browser notifications (only while the tab is in the background)
 function notifyUser(ev) {
   if (!state.notify || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const title = state.meta?.title || state.meta?.task || 'Agentic Dashboard';
+  const title = state.meta?.title || state.meta?.task || 'Delta';
   const body = ev.type === 'needs_human' ? 'The broker has a question for you.' : ev.type === 'plan_approval' ? 'A plan is waiting for your approval.' : ev.status === 'completed' ? 'The team finished.' : ev.status === 'stopped' ? 'The task was stopped.' : 'The task ended with a problem.';
   const n = new Notification(title, { body, tag: state.runId });
   n.onclick = () => { window.focus(); n.close(); };

@@ -187,31 +187,104 @@
   });
 
   // ---------------------------------------------------------------- voice dictation
+  // Browser speech recognition. It stops by itself after a pause, so it is restarted until you press the
+  // mic again (or send). Problems (no permission, no network, unsupported browser) are shown, not swallowed.
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  document.querySelectorAll('[data-mic]').forEach((btn) => {
-    if (!SR) return;
-    btn.hidden = false;
-    const box = $(btn.dataset.mic);
+  const ERRORS = {
+    'not-allowed': 'Microphone access is blocked. Allow the microphone for this site (lock icon in the address bar, or System Settings > Privacy > Microphone for your browser), then try again.',
+    'service-not-allowed': 'Speech recognition is blocked for this site or browser. Check the microphone permission and that dictation is enabled.',
+    'audio-capture': 'No microphone was found. Plug one in or choose an input in your system sound settings.',
+    network: 'Dictation needs an internet connection: the browser sends your voice to its speech service. Check your connection and try again.',
+    'language-not-supported': 'Dictation does not support your browser language. Switch the browser language to one it supports (such as English).',
+  };
+  const errBox = (id) => $(BOXES[id].home ? 'composer-error' : 'reply-error');
+  let active = null; // { id, stop() }
+
+  function stopDictation() { active?.stop(); }
+  function startDictation(id, btn) {
+    const box = $(id);
+    const note = errBox(id);
+    note.textContent = '';
+    if (!SR) { note.textContent = 'Dictation is not supported in this browser. Use Chrome, Edge or Safari.'; return; }
+    let wanted = true; // stays true until you stop it
+    let base = box.value;
+    let finalText = '';
+    let failed = false;
     let rec = null;
-    btn.addEventListener('click', () => {
-      if (rec) { rec.stop(); return; }
+    let restarts = 0;
+
+    const compose = (interim) => {
+      const spoken = `${finalText}${interim}`.trim();
+      const join = base && spoken && !/\s$/.test(base) ? ' ' : '';
+      box.value = `${base}${join}${spoken}`;
+      autoGrow(box);
+      box.scrollTop = box.scrollHeight;
+    };
+    const finish = () => {
+      wanted = false;
+      try { rec?.stop(); } catch { /* already stopped */ }
+      btn.classList.remove('rec');
+      btn.title = 'Dictate';
+      btn.setAttribute('aria-pressed', 'false');
+      if (active?.id === id) active = null;
+      box.focus();
+    };
+    const begin = () => {
       rec = new SR();
       rec.lang = navigator.language || 'en-US';
       rec.interimResults = true;
       rec.continuous = true;
-      const base = box.value ? `${box.value.trimEnd()} ` : '';
-      let finalText = '';
+      rec.maxAlternatives = 1;
       rec.onresult = (e) => {
+        restarts = 0;
         let interim = '';
-        for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) finalText += e.results[i][0].transcript; else interim += e.results[i][0].transcript; }
-        box.value = `${base}${finalText}${interim}`.trimStart();
-        autoGrow(box);
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const text = e.results[i][0].transcript;
+          if (e.results[i].isFinal) finalText += `${text.trim()} `; else interim += text;
+        }
+        compose(interim);
       };
-      rec.onend = () => { rec = null; btn.classList.remove('rec'); btn.title = 'Dictate'; };
-      rec.onerror = () => { rec = null; btn.classList.remove('rec'); };
+      rec.onerror = (e) => {
+        if (e.error === 'no-speech' || e.error === 'aborted') return; // normal: silence, or we stopped it
+        failed = true;
+        note.textContent = ERRORS[e.error] || `Dictation stopped (${e.error}).`;
+        finish();
+      };
+      rec.onend = () => {
+        if (!wanted || failed) return;
+        // The browser ended the session (pause or time limit). Keep what was said and listen again.
+        base = box.value;
+        finalText = '';
+        if (++restarts > 8) { note.textContent = 'Dictation did not hear anything and stopped. Press the microphone to start again.'; return finish(); }
+        try { begin(); } catch { finish(); }
+      };
+      rec.start();
+    };
+
+    const go = () => {
       btn.classList.add('rec');
       btn.title = 'Stop dictating';
-      rec.start();
+      btn.setAttribute('aria-pressed', 'true');
+      active = { id, stop: finish };
+      box.focus();
+      try { begin(); } catch (err) { note.textContent = `Could not start dictation: ${err.message}`; finish(); }
+    };
+    // Asking for the microphone first gives a clear permission prompt (and a clear error if it is blocked).
+    if (navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => { stream.getTracks().forEach((t) => t.stop()); go(); }, (err) => {
+        note.textContent = err.name === 'NotFoundError' ? ERRORS['audio-capture'] : ERRORS['not-allowed'];
+      });
+    } else go();
+  }
+
+  document.querySelectorAll('[data-mic]').forEach((btn) => {
+    btn.hidden = false; // always visible, so an unsupported browser explains itself when clicked
+    btn.setAttribute('aria-pressed', 'false');
+    btn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the cursor in the message box
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.mic;
+      if (active) { const was = active.id; stopDictation(); if (was === id) return; }
+      startDictation(id, btn);
     });
   });
 
@@ -226,6 +299,7 @@
       return [typed || 'Please look at the attached image.', ...files.map((a) => `[Attached image: ${a.path}]`)].join('\n\n');
     },
     sent(id) {
+      if (active?.id === id) stopDictation();
       attachments[id] = [];
       drawChips(id);
       hist[id] = -1;

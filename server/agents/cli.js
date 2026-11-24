@@ -105,6 +105,9 @@ const quote = (a) => (/[\s"'$`]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
 /** The `claude -p` command for one call. Pure: also used to describe the call in the terminal header. */
 function buildClaudeArgs({ system, prompt, meta, tools, useChoice }) {
   const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--no-session-persistence'];
+  // Workers do not need the machine's MCP servers or slash-command skills. Loading them added ~130k tokens
+  // of tool definitions to every single call (measured), so leave them out.
+  args.push('--strict-mcp-config', '--disable-slash-commands');
   if (useChoice && meta.model) args.push('--model', meta.model);
   if (useChoice && meta.effort) args.push('--effort', meta.effort);
   if (system) args.push('--append-system-prompt', system);
@@ -171,7 +174,15 @@ export function claudeCliAgent({ bin, tools }) {
         }
       } else if (e.type === 'result') {
         finalText = e.result ?? '';
-        if (e.usage || e.total_cost_usd != null) meta.onInfo?.({ tokensIn: (e.usage?.input_tokens || 0) + (e.usage?.cache_read_input_tokens || 0) + (e.usage?.cache_creation_input_tokens || 0), tokensOut: e.usage?.output_tokens || 0, cost: e.total_cost_usd });
+        if (e.usage || e.total_cost_usd != null) {
+          const u = e.usage || {};
+          // Split the input so the usage report can show what is really new vs. re-read from the prompt cache.
+          meta.onInfo?.({
+            tokensIn: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), tokensOut: u.output_tokens || 0, cost: e.total_cost_usd,
+            fresh: u.input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0,
+            thinking: u.output_tokens_details?.thinking_tokens || 0, turns: e.num_turns || 0,
+          });
+        }
         if (e.is_error) finalError = e.result || 'Claude Code reported an error';
         term(e.is_error ? `✗ failed\n` : `✓ done in ${((e.duration_ms || 0) / 1000).toFixed(1)}s\n`);
       }
@@ -266,4 +277,106 @@ export function codexCliAgent({ bin }) {
     return { cmd: `codex ${args.map(quote).join(' ')}`, model: meta.model || 'default', effort: meta.effort || 'default', mode };
   };
   return run;
+}
+
+// ------------------------------------------------------------------ Antigravity
+// Verified against agy 1.5.14: `agy -p <prompt> --output-format stream-json` streams NDJSON events.
+// Headless mode cannot ask for permission, so tools that need it are auto-denied unless we pick a mode:
+//   read-only -> default mode (reads work, writes are denied)   edits -> --mode accept-edits
+//   full      -> --dangerously-skip-permissions
+function buildAntigravityArgs({ system, prompt, meta, useChoice = true }) {
+  const args = ['-p', system ? `${system}\n\n${prompt}` : prompt, '--output-format', 'stream-json'];
+  if (useChoice && meta.model) args.push('--model', meta.model);
+  if (useChoice && meta.effort) args.push('--effort', meta.effort);
+  for (const d of [...(meta.extraDirs || []), ...(meta.sharedDir ? [meta.sharedDir] : [])]) args.push('--add-dir', d);
+  let mode;
+  if (meta.role === 'work' && meta.mode === 'full') { args.push('--dangerously-skip-permissions'); mode = 'full access (can edit files and run commands)'; }
+  else if (meta.role === 'work' && meta.mode === 'readonly') mode = 'read-only (you chose read-only access)';
+  else if (meta.role === 'work') { args.push('--mode', 'accept-edits'); mode = 'edits files'; }
+  else if (meta.role === 'review') mode = 'read-only (reviewing)';
+  else mode = 'read-only';
+  return { args, mode };
+}
+
+export function antigravityCliAgent({ bin }) {
+  async function attempt({ system, prompt, meta, useChoice }) {
+    const { args } = buildAntigravityArgs({ system, prompt, meta, useChoice });
+    const term = (t) => meta.onTerm?.(t);
+    let finalText = null;
+    let finalError = null;
+    let textBuf = '';
+    const tools = new Map(); // step_index -> tool name, so we print each tool call once
+
+    const flushText = () => { if (textBuf.trim()) term(`${textBuf.trim()}\n`); textBuf = ''; };
+    const onLine = (raw) => {
+      const line = stripAnsi(raw).trim();
+      if (!line) return;
+      let e;
+      try { e = JSON.parse(line); } catch { term(`${line}\n`); return; }
+      if (e.event === 'step_update') {
+        const u = e.step_update || {};
+        if (u.step_type === 'agent_response') {
+          if (u.text_delta) textBuf += u.text_delta;
+          if (u.state === 'DONE') {
+            flushText();
+            if (u.usage) meta.onInfo?.({ tokensIn: u.usage.input_tokens + (u.usage.cache_read_tokens || 0), tokensOut: u.usage.output_tokens });
+          }
+        } else if (u.step_type === 'tool') {
+          if (u.state === 'ACTIVE' && !tools.has(u.step_index)) {
+            flushText();
+            tools.set(u.step_index, u.tool_name);
+            term(`⏺ ${u.tool_name}(${summarizeToolInput(u.tool_info?.parameters)})\n`);
+          } else if (u.state === 'DONE' && u.tool_info?.output) {
+            term(`  ⎿ ${shorten(String(u.tool_info.output).replace(/\s+/g, ' ').trim(), 140)}\n`);
+          }
+        }
+      } else if (e.event === 'result') {
+        flushText();
+        const r = e.result || {};
+        finalText = r.response ?? '';
+        if (r.usage) meta.onInfo?.({ tokensIn: r.usage.input_tokens + (r.usage.cache_read_tokens || 0), tokensOut: r.usage.output_tokens });
+        if (r.status && r.status !== 'SUCCESS') finalError = `Antigravity finished with status ${r.status}${finalText ? `: ${finalText}` : ''}`;
+        term(finalError ? '✗ failed\n' : `✓ done in ${(r.duration_seconds || 0).toFixed(1)}s\n`);
+      }
+    };
+
+    await runCli({
+      bin, args, cwd: meta.cwd, label: 'Antigravity', dropEnv: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
+      signal: meta.signal, onStdoutLine: onLine, onStderrLine: (l) => { const t = stripAnsi(l).trim(); if (t) term(`${t}\n`); },
+    });
+    if (finalError) throw new Error(finalError);
+    return (finalText ?? '').trim();
+  }
+
+  async function run({ system, prompt, meta = {} }) {
+    const chosen = Boolean(meta.model || meta.effort);
+    try {
+      return await attempt({ system, prompt, meta, useChoice: true });
+    } catch (err) {
+      if (!chosen || !looksLikeModelProblem(err.message)) throw err;
+      meta.onTerm?.(`⚠ ${shorten(err.message, 200)}\n↻ retrying with Antigravity's default model\n`);
+      return attempt({ system, prompt, meta, useChoice: false });
+    }
+  }
+  run.streams = true;
+  run.describe = (meta = {}) => {
+    const { args, mode } = buildAntigravityArgs({ system: '', prompt: '<prompt>', meta });
+    return { cmd: `agy ${args.map(quote).join(' ')}`, model: meta.model || 'default', effort: meta.effort || 'default', mode };
+  };
+  return run;
+}
+
+/** Models available to your Antigravity account, from `agy models` (lines: "<id>\t<label>"). */
+export function listAntigravityModels(bin) {
+  return new Promise((resolve) => {
+    const child = spawn(bin, ['models'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; });
+    const t = setTimeout(() => child.kill('SIGKILL'), 20_000);
+    child.on('error', () => { clearTimeout(t); resolve([]); });
+    child.on('close', () => {
+      clearTimeout(t);
+      resolve(stripAnsi(out).split('\n').map((l) => l.split('\t')).filter((p) => p.length >= 2 && /^[\w.-]+$/.test(p[0].trim())).map(([id, label]) => ({ id: id.trim(), label: label.trim() })));
+    });
+  });
 }

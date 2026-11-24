@@ -207,7 +207,7 @@ function renderPreview() {
   root.append(frame);
 }
 
-// ------------------------------------------------------------------ project: instructions + usage
+// ------------------------------------------------------------------ project: instructions
 const projState = { files: null, runId: null, current: 'AGENTS.md', note: '' };
 async function loadProject() {
   if (!state.meta?.folder) return renderProject();
@@ -217,30 +217,10 @@ async function loadProject() {
   paintInstructions($('panel-project').querySelector('.instr'));
 }
 
-function usageRows() {
-  const by = new Map();
-  const lane = new Map(); // lane -> agent id (a term belongs to one agent)
-  for (const e of state.events) {
-    if (!e.agent) continue;
-    const key = e.agent;
-    if (!by.has(key)) by.set(key, { calls: 0, ms: 0, tin: 0, tout: 0, cost: 0, known: false });
-    const u = by.get(key);
-    if (e.type === 'term_start') u.calls += 1;
-    else if (e.type === 'term_end') u.ms += e.ms || 0;
-    else if (e.type === 'term_info') {
-      if (e.tokensIn || e.tokensOut) { u.tin += e.tokensIn || 0; u.tout += e.tokensOut || 0; u.known = true; }
-      if (e.cost) u.cost += e.cost;
-    }
-    lane.set(e.lane, key);
-  }
-  return by;
-}
-
 function renderProject() {
   const root = $('panel-project');
-  if (!state.meta) { root.replaceChildren(el('p', { className: 'pane-empty' }, 'Open a task to see its project settings and usage.')); return; }
-  // Keep the text box (and what you typed) while events stream in: only rebuild the usage part.
-  let usage = root.querySelector('.usage-box');
+  if (!state.meta) { root.replaceChildren(el('p', { className: 'pane-empty' }, 'Open a task to see its project settings.')); return; }
+  // Keep the text box (and what you typed) while events stream in: only rebuild when the task changes.
   const fresh = root.dataset.run !== state.runId;
   if (fresh) {
     root.dataset.run = state.runId;
@@ -251,10 +231,7 @@ function renderProject() {
       root.append(wrap);
       paintInstructions(wrap);
     } else root.append(el('p', { className: 'muted small pane-note' }, 'No project folder: there are no project instructions to edit.'));
-    usage = el('section', { className: 'usage-box' });
-    root.append(usage);
   }
-  paintUsage(usage);
   if (fresh && state.meta.folder && !projState.files) loadProject();
 }
 
@@ -278,24 +255,6 @@ function paintInstructions(wrap) {
     catch (err) { status.textContent = err.message; }
   });
   wrap.append(tabs, area, el('div', { className: 'git-row' }, save, status));
-}
-
-function paintUsage(box) {
-  box.replaceChildren(el('h4', { className: 'sec' }, 'Usage in this task'));
-  const rows = usageRows();
-  if (!rows.size) { box.append(el('p', { className: 'muted small' }, 'Nothing has run yet.')); return; }
-  const table = el('table', { className: 'usage' });
-  table.append(el('thead', {}, el('tr', {}, ...['Agent', 'Calls', 'Time', 'Tokens', 'Cost*'].map((h) => el('th', {}, h)))));
-  const tb = el('tbody');
-  const total = { calls: 0, ms: 0, tin: 0, tout: 0, cost: 0 };
-  for (const [id, u] of rows) {
-    for (const k of Object.keys(total)) total[k] += u[k];
-    tb.append(el('tr', {}, el('td', {}, labelOf(id)), el('td', {}, String(u.calls)), el('td', {}, fmtSeconds(Math.round(u.ms / 1000))),
-      el('td', {}, u.known ? `${fmtNum(u.tin)} in · ${fmtNum(u.tout)} out` : '–'), el('td', {}, u.cost ? `$${u.cost.toFixed(3)}` : '–')));
-  }
-  tb.append(el('tr', { className: 'total' }, el('td', {}, 'Total'), el('td', {}, String(total.calls)), el('td', {}, fmtSeconds(Math.round(total.ms / 1000))), el('td', {}, `${fmtNum(total.tin)} in · ${fmtNum(total.tout)} out`), el('td', {}, total.cost ? `$${total.cost.toFixed(3)}` : '–')));
-  table.append(tb);
-  box.append(table, el('p', { className: 'muted small' }, '*Claude Code reports an API-equivalent cost; on a subscription you are not billed per call, but it shows how much of your plan a run uses. Codex reports tokens only. Multi-agent runs make one call per plan, step, review and merge, so big tasks use your plan limits quickly. Older results are shortened automatically so long threads keep working.'));
 }
 
 // ------------------------------------------------------------------ schedules dialog

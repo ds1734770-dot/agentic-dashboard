@@ -39,8 +39,16 @@ textarea { resize: none; }
 
 /* ---------- layout ---------- */
 .layout { display: grid; grid-template-columns: 264px 1fr; height: 100vh; transition: grid-template-columns .2s ease; }
-.layout.side-collapsed { grid-template-columns: 0 1fr; }
-.layout.side-collapsed .sidebar { visibility: hidden; padding-left: 0; padding-right: 0; border-right: 0; overflow: hidden; }
+.layout.side-collapsed { grid-template-columns: 52px 1fr; }
+/* collapsed: a slim icon rail stays; the full sidebar slides over the page while the pointer is on the rail */
+.layout.side-collapsed .sidebar { position: fixed; top: 0; bottom: 0; left: 52px; width: 264px; z-index: 40; transform: translateX(calc(-100% - 60px)); transition: transform .2s ease, box-shadow .2s ease; box-shadow: none; }
+.layout.side-collapsed.peek .sidebar { transform: none; box-shadow: 8px 0 28px rgba(0,0,0,.45); }
+.rail { display: none; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; background: var(--sidebar); border-right: 1px solid var(--line-soft); z-index: 41; }
+.layout.side-collapsed .rail { display: flex; }
+.rail button { background: transparent; border-color: transparent; color: var(--muted); padding: 8px; width: auto; line-height: 0; border-radius: 9px; }
+.rail button:hover, .layout.peek .rail button.on { background: var(--panel-2); color: var(--text); }
+.rail button.on { background: var(--panel-2); color: var(--text); }
+.rail-sep { width: 22px; height: 1px; background: var(--line-soft); margin: 4px 0; }
 .sidebar { background: var(--sidebar); border-right: 1px solid var(--line-soft); padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; padding: 2px 8px 12px; }
 .brand-mark { color: var(--accent); }
@@ -49,7 +57,6 @@ textarea { resize: none; }
 .brand-name { flex: 1; white-space: nowrap; }
 .side-toggle { background: transparent; border-color: transparent; color: var(--muted); padding: 5px; width: auto; line-height: 0; border-radius: 8px; }
 .side-toggle:hover { background: var(--panel-2); color: var(--text); }
-.side-open { position: absolute; top: 12px; left: 12px; z-index: 5; }
 .run-groups { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 .group-head { display: flex; align-items: center; gap: 7px; width: 100%; background: transparent; border-color: transparent; padding: 6px 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: left; }
 .group-head:hover { background: var(--panel-2); color: var(--text); }
@@ -148,7 +155,7 @@ textarea { resize: none; }
 
 @media (max-width: 760px) {
   .layout, .layout.side-collapsed { grid-template-columns: 1fr; height: auto; }
-  .layout.side-collapsed .sidebar { display: none; }
+  .layout.side-collapsed .sidebar, .rail { display: none !important; }
   .sidebar { border-right: none; border-bottom: 1px solid var(--line-soft); max-height: 40vh; }
   .home { min-height: 78vh; }
   .hero h1 { font-size: 24px; }
@@ -499,10 +506,7 @@ pre.doc { white-space: pre-wrap; word-break: break-word; background: #1b1b1b; bo
 .instr-tabs { display: flex; gap: 6px; margin: 8px 0; }
 .instr-tabs .mini.on { background: #2f3342; border-color: #44496a; }
 .instr-text { font: 12.5px/1.5 ui-monospace, Menlo, monospace; resize: vertical; margin-bottom: 8px; }
-.usage { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
-.usage th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 8px; }
-.usage td { padding: 5px 8px; border-top: 1px solid #1f1f21; }
-.usage tr.total td { font-weight: 600; }
+h5.sub { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 
 /* schedules */
 .sched-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; }
@@ -520,20 +524,28 @@ pre.doc { white-space: pre-wrap; word-break: break-word; background: #1b1b1b; bo
 .terms-view { height: 100%; display: flex; flex-direction: column; min-width: 0; }
 .tp-top { display: flex; align-items: center; gap: 8px; padding: 10px 300px 10px 52px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
 .tp-menu { position: relative; }
-.tp-pop { top: calc(100% + 6px); left: 0; bottom: auto; min-width: 270px; padding: 6px; }
+.tp-pop { bottom: calc(100% + 6px); left: 0; top: auto; min-width: 270px; padding: 6px; }
 .tp-pop button { display: block; width: 100%; text-align: left; background: transparent; border-color: transparent; padding: 8px 10px; }
 .tp-pop button:hover:not(:disabled) { background: var(--panel-2); }
 .tp-pop .d { display: block; font-size: 12.5px; color: var(--muted); }
-.tp-folders { display: flex; gap: 6px; flex-wrap: wrap; }
-.tp-folders button { padding: 4px 10px; font-size: 12.5px; border-radius: 999px; background: transparent; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
-.tp-folders button[aria-current="true"] { background: var(--panel-2); color: var(--text); }
 .tp-seg { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .tp-seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 5px 10px; }
 .tp-seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); }
 .tp-banner { margin: 0; padding: 8px 16px; font-size: 13px; color: var(--warn); background: rgba(240,180,41,.08); border-bottom: 1px solid var(--line-soft); }
 .tp-banner.off { color: var(--bad); background: rgba(255,106,92,.08); }
-.tp-stage { flex: 1; min-height: 0; padding: 12px; display: grid; gap: 10px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+.tp-stage { flex: 1; min-height: 0; overflow: hidden; padding: 12px; display: grid; gap: 10px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
 .tp-tile { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #0f0f0f; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+/* a freshly launched agent slides up from the bottom into its place, then its colour glow settles */
+.tp-tile.enter { animation: tp-enter .65s cubic-bezier(.2, .9, .25, 1.05) var(--enter-delay, 0ms) backwards; will-change: transform, opacity; }
+@keyframes tp-enter {
+  0% { opacity: 0; transform: translateY(70vh) scale(.92); box-shadow: 0 0 0 2px var(--agent-color, var(--accent)), 0 0 40px var(--agent-color, var(--accent)); }
+  70% { opacity: 1; }
+  100% { opacity: 1; transform: none; box-shadow: 0 0 0 0 transparent; }
+}
+.tp-tile.gone { opacity: 0; transform: translateY(60vh); pointer-events: none; }
+.tp-tile.leave { animation: tp-leave .36s cubic-bezier(.5, 0, .9, .4) forwards; pointer-events: none; }
+@keyframes tp-leave { to { opacity: 0; transform: translateY(60vh) scale(.92); } }
+@media (prefers-reduced-motion: reduce) { .tp-tile.enter, .tp-tile.leave { animation: none; } }
 .tp-tile.focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .tp-tile.max { grid-column: 1 / -1; grid-row: 1 / -1; }
 .tp-stage.has-max .tp-tile:not(.max) { display: none; }
@@ -548,17 +560,167 @@ pre.doc { white-space: pre-wrap; word-break: break-word; background: #1b1b1b; bo
 .tp-cwd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 12px ui-monospace, Menlo, monospace; }
 .tp-head button { padding: 2px 8px; border-color: transparent; background: transparent; color: var(--muted); }
 .tp-head button:hover { background: var(--panel-2); color: var(--text); }
-.tp-body { flex: 1; min-height: 0; padding: 6px 4px 4px 8px; position: relative; }
+.tp-body { flex: 1; min-height: 0; padding: 6px 4px 4px 8px; position: relative; min-width: 0; overflow: hidden; }
+/* dictation / IME text is previewed in xterm's composition view, which is single-line (nowrap) and runs off the
+   right edge. Keep it inside the terminal and wrap it onto following lines instead. */
+.tp-body .xterm { max-width: 100%; overflow: hidden; }
+.tp-body .xterm .composition-view { left: 0 !important; right: 0; box-sizing: border-box; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-all; }
+.tp-body .xterm .xterm-helper-textarea { max-width: 100%; }
 .tp-body .xterm { height: 100%; }
 .tp-body .xterm-viewport { background: transparent !important; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
 .tp-ended { position: absolute; inset: auto 12px 12px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
 .tp-empty { grid-column: 1 / -1; display: grid; place-items: center; text-align: center; color: var(--muted); }
 .tp-empty h2 { color: var(--text); }
-.tp-broadcast { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line-soft); align-items: center; }
-.tp-broadcast select { width: auto; }
-.tp-broadcast label { white-space: nowrap; }
+.tp-bar { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line-soft); align-items: center; }
 @media (max-width: 1100px) { .tp-top { padding-right: 14px; margin-top: 44px; } }
-.tp-broadcast input { font: 13.5px ui-monospace, Menlo, monospace; }
 .tp-team-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .tp-team-row span:nth-child(2) { flex: 1; }
 .tp-team-row input { width: 74px; }
+
+/* ================= two separate spaces: Tasks and Terminals ================= */
+.space-switch { display: flex; gap: 2px; padding: 3px; background: #141414; border: 1px solid var(--line-soft); border-radius: 12px; margin-bottom: 10px; }
+.space-switch button { flex: 1; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: transparent; border-color: transparent; color: var(--muted); padding: 7px 8px; border-radius: 9px; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.space-switch button:hover { color: var(--text); }
+.space-switch button[aria-current="page"] { background: var(--panel-2); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset; }
+.space-switch .terms-badge { margin-left: 2px; background: #2c2c2c; border-radius: 999px; padding: 0 6px; font-size: 11px; }
+.space-switch .terms-badge:empty { display: none; }
+.side-space { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.side-space[hidden] { display: none; }
+.side-hint { margin: 12px 8px; line-height: 1.5; }
+.tp-folders { display: flex; flex-direction: column; gap: 2px; }
+.tp-folder-row, .tp-term-row { display: flex; align-items: center; gap: 8px; width: 100%; background: transparent; border-color: transparent; padding: 7px 10px; font-size: 13.5px; text-align: left; border-radius: 10px; color: var(--muted); }
+.tp-folder-row:hover, .tp-term-row:hover { background: var(--panel-2); color: var(--text); }
+.tp-folder-row.current { color: var(--text); font-weight: 600; cursor: default; }
+.tp-folder-row.current:hover { background: transparent; }
+.tp-term-row { padding: 5px 10px 5px 28px; font-size: 13px; }
+.tp-term-row.on { background: var(--panel-2); color: var(--text); }
+.tp-term-row.ended { opacity: .55; }
+.tp-folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* In the Terminals space the workspace owns the whole screen: the task panels' toolbar is not shown. */
+.space-terms .tools { display: none; }
+.space-terms .tp-top { padding-right: 14px; }
+@media (max-width: 1100px) { .tp-top { margin-top: 0; } }
+.tp-dot.off { background: #555; }
+.space-terms .pane { display: none; }
+
+/* Launch team opens as a panel on the right */
+#tp-team-modal { place-items: stretch end; padding: 0; background: rgba(0,0,0,.35); }
+#tp-team-modal .modal-card { width: min(380px, 100%); max-height: none; height: 100%; border-radius: 0; border-width: 0 0 0 1px; box-shadow: -12px 0 40px rgba(0,0,0,.45); }
+#tp-team-rows { flex: 1; overflow-y: auto; }
+.tp-folder-row[aria-current="true"] { color: var(--text); font-weight: 600; }
+
+/* Terminal sidebar: one row per project folder, with a one-line summary of what is running there */
+#tp-folders .tp-folder-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+#tp-folders .tp-folder-row[aria-current="true"] { background: var(--panel-2); }
+.tp-folder-task { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; color: var(--muted); }
+
+/* ---------- voice pet ---------- */
+.terms-view { position: relative; }
+.tp-bar { min-height: 64px; }
+/* The pet floats above everything in the terminal workspace. Click = talk, double-click = pick up and move. */
+.pet { position: fixed; left: 0; top: 0; width: 88px; height: 88px; z-index: 15; user-select: none; -webkit-user-select: none; }
+.pet-btn { position: relative; display: block; width: 88px; height: 88px; padding: 0; border: 0; border-radius: 50%; background: transparent; line-height: 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.pet-btn:hover { border-color: transparent; background: transparent; }
+.pet-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pet.carried .pet-btn { cursor: grabbing; }
+.pet-btn svg { display: block; overflow: visible; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+.pet-btn svg * { transform-box: fill-box; }
+.pet-btn svg [transform] { transform-box: view-box; transform-origin: 0 0; } /* drawn-in transforms (the mirrored ear, tilted stripes) keep their own origin */
+
+.pet-shadow { fill: rgba(0,0,0,.4); transform-origin: center; transition: transform .25s, opacity .25s; }
+.pet.carried .pet-shadow { transform: scale(.6); opacity: .45; }
+.pet-aura { opacity: 0; transform-origin: center; }
+.pet-rig { transform-origin: 50% 100%; animation: pet-breathe 3.8s ease-in-out infinite; }
+.pet-btn:hover .pet-rig { animation-duration: 1.6s; }
+@keyframes pet-breathe { 50% { transform: scale(1.015, 1.035); } }
+
+/* tail, ears, blinking */
+.pet-tail { transform-origin: 8% 92%; animation: pet-wag 3.4s ease-in-out infinite; }
+.pet-btn:hover .pet-tail { animation-duration: .7s; }
+@keyframes pet-wag { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(10deg); } }
+.pet-ear { transform-origin: 50% 90%; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.pet-ear.l { animation: pet-twitch-l 7s infinite; } .pet-ear.r { animation: pet-twitch-r 9s infinite; }
+@keyframes pet-twitch-l { 0%, 94%, 100% { transform: rotate(0); } 96% { transform: rotate(-9deg); } 98% { transform: rotate(2deg); } }
+@keyframes pet-twitch-r { 0%, 90%, 100% { transform: rotate(0); } 92% { transform: rotate(-9deg); } 95% { transform: rotate(2deg); } }
+.eyes-open { transform-origin: 50% 55%; animation: pet-blink 5s infinite; }
+@keyframes pet-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
+.pet-look { transform: translate(calc(var(--lx, 0) * 1px), calc(var(--ly, 0) * 1px)); transition: transform .08s linear; }
+.pet-paw { transition: transform .2s; }
+
+/* expression parts: only one of each is visible */
+.eyes-happy, .eyes-closed, .m-o, .m-big, .m-sad, .fx { display: none; }
+.pet[data-state="listening"] .m-cat, .pet[data-state="success"] .m-cat, .pet[data-state="error"] .m-cat, .pet[data-sleep] .m-cat { display: none; }
+
+/* listening: perked ears, wide eyes, equalizer bars, blue glow */
+.pet[data-state="listening"] .m-o, .pet[data-state="listening"] .fx-listen { display: block; }
+.pet[data-state="listening"] .pet-ear.l { animation: none; transform: rotate(-6deg) translateY(-3px); }
+.pet[data-state="listening"] .pet-ear.r { animation: none; transform: rotate(-6deg) translateY(-3px); } /* the right ear is drawn mirrored, so the same angle tilts it outward */
+.pet[data-state="listening"] .pet-eye { transform-origin: center; transform: scale(1.18); }
+.pet[data-state="listening"] .pet-aura { animation: pet-aura 1.4s ease-in-out infinite; }
+.pet[data-state="listening"] .bar { transform-origin: 50% 100%; animation: pet-eq .7s ease-in-out infinite; }
+.pet[data-state="listening"] .bar:nth-child(2) { animation-delay: .18s; } .pet[data-state="listening"] .bar:nth-child(3) { animation-delay: .36s; }
+@keyframes pet-aura { 0%, 100% { opacity: .35; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes pet-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+
+/* thinking: eyes glance up, bouncing dots, busy tail */
+.pet[data-state="thinking"] .fx-think { display: block; }
+.pet[data-state="thinking"] .pet-look { transform: translate(-2px, -2.4px); }
+.pet[data-state="thinking"] .pet-tail { animation-duration: .8s; }
+.pet[data-state="thinking"] .dot { animation: pet-dot .9s ease-in-out infinite; }
+.pet[data-state="thinking"] .dot:nth-child(2) { animation-delay: .15s; } .pet[data-state="thinking"] .dot:nth-child(3) { animation-delay: .3s; }
+@keyframes pet-dot { 0%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-5px); opacity: 1; } }
+
+/* success: happy eyes, big smile, hop, sparkles */
+.pet[data-state="success"] .eyes-open { display: none; }
+.pet[data-state="success"] .eyes-happy, .pet[data-state="success"] .m-big, .pet[data-state="success"] .fx-happy { display: block; }
+.pet[data-state="success"] .pet-rig { animation: pet-hop .62s ease-out 2; }
+.pet[data-state="success"] .pet-tail { animation-duration: .35s; }
+.pet[data-state="success"] .sp { transform-origin: center; animation: pet-spark .9s ease-out infinite; }
+.pet[data-state="success"] .sp:nth-child(2) { animation-delay: .2s; } .pet[data-state="success"] .sp:nth-child(3) { animation-delay: .4s; }
+@keyframes pet-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 22% { transform: translateY(0) scale(1.08, .9); } 55% { transform: translateY(-16px) scale(.95, 1.08); } 82% { transform: translateY(0) scale(1.06, .94); } }
+@keyframes pet-spark { 0% { transform: scale(.2) rotate(0); opacity: 0; } 40% { opacity: 1; } 100% { transform: scale(1.1) rotate(60deg); opacity: 0; } }
+
+/* error: shake, drooping ears, sad mouth, sweat drop */
+.pet[data-state="error"] .m-sad, .pet[data-state="error"] .fx-sad { display: block; }
+.pet[data-state="error"] .pet-rig { animation: pet-shake .45s 1; }
+.pet[data-state="error"] .pet-ear.l { animation: none; transform: rotate(-22deg); }
+.pet[data-state="error"] .pet-ear.r { animation: none; transform: rotate(-22deg); }
+.pet[data-state="error"] .pet-tail { animation: none; transform: rotate(-24deg); }
+@keyframes pet-shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+/* asleep after a while: closed eyes, floating z's. Any touch wakes it. */
+.pet[data-sleep] .eyes-open { display: none; }
+.pet[data-sleep] .eyes-closed, .pet[data-sleep] .fx-sleep { display: block; }
+.pet[data-sleep] .pet-rig { animation: pet-breathe 5.5s ease-in-out infinite; }
+.pet[data-sleep] .pet-tail { animation: none; }
+.pet[data-sleep] .pet-ear.l, .pet[data-sleep] .pet-ear.r { animation: none; }
+.pet[data-sleep] .z { animation: pet-z 3s ease-in-out infinite; }
+.pet[data-sleep] .z:nth-child(2) { animation-delay: .9s; } .pet[data-sleep] .z:nth-child(3) { animation-delay: 1.8s; }
+@keyframes pet-z { 0% { opacity: 0; transform: translate(-3px, 5px); } 35% { opacity: 1; } 100% { opacity: 0; transform: translate(3px, -5px); } }
+
+/* picked up (double-click, or dragging): lifted, wide-eyed, dangling paws */
+.pet.carried .pet-rig { animation: pet-dangle .9s ease-in-out infinite; transform-origin: 50% 8%; translate: 0 -7px; }
+.pet.carried .pet-paw.l { transform: translateY(5px); } .pet.carried .pet-paw.r { transform: translateY(7px); }
+.pet.carried .pet-tail { animation-duration: .6s; }
+.pet.carried .pet-eye { transform-origin: center; transform: scale(1.12); }
+.pet.carried .eyes-open { animation: none; }
+.pet.carried .m-cat { display: none; } .pet.carried .m-o { display: block; }
+@keyframes pet-dangle { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+
+/* a short note, shown only when something went wrong (microphone blocked, name not understood...) */
+.pet-bubble { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(260px, 80vw); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 13px; line-height: 1.4; color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,.5); animation: pet-pop .18s ease-out; pointer-events: none; }
+.pet-bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: var(--panel); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: translateX(-50%) rotate(45deg); }
+.pet.below .pet-bubble { bottom: auto; top: calc(100% + 4px); }
+.pet.below .pet-bubble::after { bottom: auto; top: -6px; transform: translateX(-50%) rotate(225deg); }
+.pet.near-left .pet-bubble { left: 0; transform: none; } .pet.near-left .pet-bubble::after { left: 40px; }
+.pet.near-right .pet-bubble { left: auto; right: 0; transform: none; } .pet.near-right .pet-bubble::after { left: auto; right: 40px; transform: translateX(50%) rotate(45deg); }
+@keyframes pet-pop { from { opacity: 0; margin-top: 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .pet *, .pet-bubble { animation: none !important; transition: none !important; }
+  .pet[data-state="listening"] .pet-aura { opacity: .8; }
+}
+
+/* Sidebar closed: the open button must stay visible in both spaces (it floats above the page, so nothing can hide it). */
+
+
+.layout.peek #side-close { visibility: hidden; } /* the hover panel is a peek; pin it open with the rail icon */

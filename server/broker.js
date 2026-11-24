@@ -14,7 +14,7 @@ Your culture:
 - Never accept unfinished, vague or off-topic work. Send it back with specific notes.
 - Be concise, precise and honest. Prefer the simplest plan that produces an excellent result.`;
 
-const REVIEWER_SYSTEM = `You are an independent reviewer on a team led by a BROKER. You did not write the work you are shown. Check it honestly against its definition of done: reject only for real, visible problems (missing deliverable, wrong or broken content, off-topic), and say exactly what to fix. Do not modify anything.`;
+const REVIEWER_SYSTEM = `You are an independent reviewer on a team led by a BROKER. You did not write the work you are shown. Check it honestly against its definition of done: reject only when a requirement in the definition of done is clearly NOT met (missing deliverable, wrong or broken behaviour, off-topic), and say exactly what to fix. Every rejection costs a full rework round, so do NOT reject for style, naming, extra edge cases beyond the request, hypothetical improvements, or your own preferences: mention those as notes and still approve. Do not modify anything.`;
 
 const WORKER_SYSTEM = `You are a specialist agent on a team led by a BROKER. Do your assigned subtask thoroughly and deliver a complete result in Markdown. Follow the definition of done. Do not pad; do not repeat the task back.`;
 
@@ -244,6 +244,7 @@ async function call(run, ctx, agentId, role, system, prompt, meta = {}) {
   checkStopped(run);
   const agent = ctx.agents[agentId];
   const lane = role !== 'work' && agentId === run.brokerId ? 'broker' : agentId;
+  const callId = `c${Date.now().toString(36)}${(run.callSeq = (run.callSeq || 0) + 1)}`; // ties a call's start, token usage and end together (usage report)
   run.emit('agent_call', `${agent.label} is working (${role})…`, { agent: agentId, role, subtask: meta.subtask?.id });
 
   // Real work happens in the chosen project folder (or the agent's own run workspace if none was chosen).
@@ -252,6 +253,9 @@ async function call(run, ctx, agentId, role, system, prompt, meta = {}) {
     : role === 'review' && run.folder ? run.folder
       : path.join(run.dir, 'scratch');
   const full = { role, workers: run.workerIds, agentId, cwd, sharedDir: run.dir, signal: run.abort?.signal, mode: run.turnMode, extraDirs: [ctx.config.uploadsDir].filter(Boolean), ...meta };
+  // Planning, merging and answering never need deep reasoning: without this they would inherit the machine's
+  // default effort (which can be "high"). Workers keep the effort the broker chose for them.
+  if (role !== 'work' && !full.effort) full.effort = reviewEffort(ctx.knowledge, agentId);
 
   let sent = 0;
   let buf = '';
@@ -269,11 +273,11 @@ async function call(run, ctx, agentId, role, system, prompt, meta = {}) {
     buf += t;
     if (!timer) timer = setTimeout(flush, 300);
   };
-  full.onInfo = (info) => run.emit('term_info', '', { lane, agent: agentId, ...info });
+  full.onInfo = (info) => run.emit('term_info', '', { lane, agent: agentId, callId, ...info });
 
   const info = agent.run.describe?.(full) || {};
   run.emit('term_start', `${agent.label} (${role})`, {
-    lane, agent: agentId, role, subtask: meta.subtask?.id, title: meta.subtask?.title || '',
+    lane, agent: agentId, callId, role, subtask: meta.subtask?.id, title: meta.subtask?.title || '',
     model: info.model || '', effort: info.effort || '', mode: info.mode || '', cmd: info.cmd || '', cwd,
   });
 
@@ -284,10 +288,13 @@ async function call(run, ctx, agentId, role, system, prompt, meta = {}) {
     if (!agent.run.streams) full.onTerm(`${truncate(String(out).trim(), 1800)}\n`); // API agents do not stream
     ok = true;
     return out;
+  } catch (err) {
+    full.onTerm(`✗ ${err.message}\n`); // so a call that never started does not look like it ran
+    throw err;
   } finally {
     if (timer) clearTimeout(timer);
     flush();
-    run.emit('term_end', '', { lane, agent: agentId, ok, ms: Date.now() - started });
+    run.emit('term_end', '', { lane, agent: agentId, callId, ok, ms: Date.now() - started });
     run.emit('agent_done', `${agent.label} finished (${role})`, { agent: agentId, role, subtask: meta.subtask?.id });
   }
 }
@@ -374,6 +381,11 @@ async function execute(run, ctx) {
   }
   const parts = [...done.values()].filter((r) => !r.failed);
   if (!parts.length) throw new Error('Every subtask failed — nothing to merge.');
+  if (parts.length === 1 && parts[0].text.length <= 2500 && !parts[0].text.includes('[[REQUEST_INFO')) {
+    // One short result is already the answer: an extra broker call would only re-read the whole context to rephrase it.
+    run.emit('note', 'One result and it is short: the merge step was skipped to save tokens.');
+    return finish(run, parts[0].text);
+  }
   setStatus(run, 'merging');
   const merged = await call(
     run, ctx, run.brokerId, 'merge', BROKER_SYSTEM,
@@ -412,7 +424,7 @@ function planPrompt(run, ctx, humanAnswer) {
     run.instructions && `# Project instructions (from the project's AGENTS.md / CLAUDE.md)\n${run.instructions}`,
     run.folder && `# Project folder
 The human chose this folder for the work: ${run.folder}
-Command-line agents (those with "(subscription)" in their id's label, e.g. claude-code, codex) edit real files in it directly; API agents (claude, chatgpt, kimi, gemini) cannot see or edit files and can only write text.
+Command-line agents (those with "(subscription)" in their id's label, e.g. claude-code, codex, antigravity) edit real files in it directly.
 Parallel subtasks share this folder, so give each its own files or area; if two subtasks touch the same files, make one depend on the other.
 Current contents (top levels):
 ${run.tree}`,
@@ -420,7 +432,7 @@ ${run.tree}`,
 - Decide whether one agent is enough or several are needed. Use several when it raises quality or speed (independent parts run in parallel; a second agent reviews the first one's work); otherwise keep the plan small.
 - If the topic needs facts you may not know or that may have changed (current tools, libraries, prices, standards, news), make the FIRST subtask a research subtask ("kind": "research"; it can use the web) and make later subtasks depend on it.
 ${run.autoModels
-    ? '- For every subtask choose the best agent AND, where that agent allows it, the "model" and "effort": light and quick for simple parts, stronger models and higher effort for hard parts. Use the team notes above and keep cost sensible.'
+    ? '- For every subtask choose the best agent AND, where that agent allows it, the "model" and "effort": light and quick for simple parts, stronger models and higher effort for hard parts. Cost matters: default to the lighter model with low or medium effort; pick the strongest model or "high" effort only for a subtask that is genuinely hard (large, tricky or high-risk), never just because it is code.'
     : '- The human fixed the models: leave "model" and "effort" empty.'}
 - Words written like @src/app.js in the request are files in the project folder the human wants you to look at.
 - Give every subtask a "reviewer": a DIFFERENT agent than its author whenever the team has more than one, so work is checked independently.`,
@@ -633,8 +645,11 @@ async function runSubtask(run, ctx, s, done) {
     extraFiles = ctx.agents[s.agent].cli && !run.folder ? await listWorkspaceFiles(run, s.agent) : [];
     const folderChanges = before ? diffSnapshots(before, await snapshot(run.folder)) : null;
     const review = await reviewWork(run, ctx, s, text, extraFiles, folderChanges);
-    run.emit('review', `${ctx.agents[s.reviewer].label.replace(/ \(.*\)$/, '')} ${review.approved ? 'approved' : 'rejected'} "${s.title}"${review.notes ? `: ${review.notes}` : ''}`, {
-      id: s.id, approved: review.approved, reviewer: s.reviewer,
+    const reviewerName = ctx.agents[s.reviewer].label.replace(/ \(.*\)$/, '');
+    run.emit('review', review.skipped
+      ? `${reviewerName} could not review "${s.title}" (${review.notes}); the work was kept but is unchecked`
+      : `${reviewerName} ${review.approved ? 'approved' : 'rejected'} "${s.title}"${review.notes ? `: ${review.notes}` : ''}`, {
+      id: s.id, approved: review.approved, skipped: Boolean(review.skipped), reviewer: s.reviewer,
     });
     if (review.approved || attempt >= config.maxRetries) break;
     notes = review.notes;
@@ -747,8 +762,10 @@ async function reviewWork(run, ctx, s, text, files = [], folderChanges = null) {
     );
     const json = extractJson(raw);
     return { approved: json ? json.approved !== false : true, notes: String(json?.notes || '') };
-  } catch {
-    return { approved: true, notes: '' }; // a failed review must never block finished work
+  } catch (err) {
+    if (run.stopped) throw err;
+    // A failed review must never block finished work, but it must not be reported as an approval either.
+    return { approved: true, skipped: true, notes: truncate(String(err.message || err).replace(/\s+/g, ' '), 140) };
   }
 }
 

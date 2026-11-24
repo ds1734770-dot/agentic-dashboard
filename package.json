@@ -1,5 +1,5 @@
 {
-  "name": "agentic-dashboard",
+  "name": "delta",
   "version": "0.1.0",
   "description": "A dashboard where several AI agents co-work on one task through a broker agent.",
   "private": true,
