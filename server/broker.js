@@ -244,7 +244,6 @@ async function call(run, ctx, agentId, role, system, prompt, meta = {}) {
   checkStopped(run);
   const agent = ctx.agents[agentId];
   const lane = role !== 'work' && agentId === run.brokerId ? 'broker' : agentId;
-  const callId = `c${Date.now().toString(36)}${(run.callSeq = (run.callSeq || 0) + 1)}`; // ties a call's start, token usage and end together (usage report)
   run.emit('agent_call', `${agent.label} is working (${role})…`, { agent: agentId, role, subtask: meta.subtask?.id });
 
   // Real work happens in the chosen project folder (or the agent's own run workspace if none was chosen).
@@ -273,11 +272,11 @@ async function call(run, ctx, agentId, role, system, prompt, meta = {}) {
     buf += t;
     if (!timer) timer = setTimeout(flush, 300);
   };
-  full.onInfo = (info) => run.emit('term_info', '', { lane, agent: agentId, callId, ...info });
+  full.onInfo = (info) => run.emit('term_info', '', { lane, agent: agentId, ...info });
 
   const info = agent.run.describe?.(full) || {};
   run.emit('term_start', `${agent.label} (${role})`, {
-    lane, agent: agentId, callId, role, subtask: meta.subtask?.id, title: meta.subtask?.title || '',
+    lane, agent: agentId, role, subtask: meta.subtask?.id, title: meta.subtask?.title || '',
     model: info.model || '', effort: info.effort || '', mode: info.mode || '', cmd: info.cmd || '', cwd,
   });
 
@@ -294,7 +293,7 @@ async function call(run, ctx, agentId, role, system, prompt, meta = {}) {
   } finally {
     if (timer) clearTimeout(timer);
     flush();
-    run.emit('term_end', '', { lane, agent: agentId, callId, ok, ms: Date.now() - started });
+    run.emit('term_end', '', { lane, agent: agentId, ok, ms: Date.now() - started });
     run.emit('agent_done', `${agent.label} finished (${role})`, { agent: agentId, role, subtask: meta.subtask?.id });
   }
 }

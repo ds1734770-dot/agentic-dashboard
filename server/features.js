@@ -238,19 +238,6 @@ export function registerFeatures(app, { getRun, runs, agents, startRun }) {
     res.json({ ok: true }); // your project folder is never touched
   }));
 
-  app.get('/api/runs/:id/export', requireAuth, withRun((_req, res, run) => {
-    const lines = [`# ${run.title || run.task}`, '', `- Started: ${new Date(run.createdAt).toLocaleString()}`, run.folder ? `- Folder: ${run.origin || run.folder}` : '', `- Team: ${run.workerIds.join(', ')} (broker: ${run.brokerId})`, ''];
-    for (const ev of run.events) {
-      if (ev.type === 'turn_start') lines.push(`## You`, '', ev.message, '');
-      else if (ev.type === 'final') lines.push('## Team', '', ev.text, '');
-      else if (ev.type === 'project_changes' && ev.total) lines.push(`_${ev.message}_`, '');
-      else if (ev.type === 'stopped') lines.push(`_${ev.message}_`, '');
-    }
-    const name = (run.title || run.task).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'thread';
-    res.setHeader('Content-Disposition', `attachment; filename="${name}.md"`);
-    res.type('text/markdown').send(lines.join('\n'));
-  }));
-
   // ---------------------------------------------------------------- schedules (recurring tasks)
   const schedFile = path.join(ROOT, 'data', 'schedules.json');
   let schedules = [];

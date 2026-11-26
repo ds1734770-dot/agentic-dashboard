@@ -1,0 +1,1975 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delta · The AI dev workspace (demo)</title>
+<meta name="description" content="Delta is the AI dev workspace: one broker hands your task to Claude Code, Codex, Gemini, Kimi and ChatGPT, and you watch them work in real terminals, a live browser and your own files.">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="theme-color" content="#050506">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap">
+<style>
+/* ===================================================================== tokens
+   Kind: software. Palette: Delta's own black + lime (from the app and site), warm off-white ink,
+   one warm cream for strings. No violet. Motion: React Bits tokens. */
+:root {
+  --bg: #050506;
+  --bg-2: #0a0a0c;
+  --panel: #0d0d10;
+  --panel-2: #121216;
+  --line: #1e1e23;
+  --line-2: #2a2a30;
+  --ink: #f4f2ec;
+  --copy: rgba(244, 242, 236, .64);
+  --dim: rgba(244, 242, 236, .40);
+  --lime: #d4ff3a;
+  --lime-ink: #0b0d02;
+  --cream: #f3e6c4;
+  --good: #8be3a8;
+  --warn: #ffc36b;
+  --bad: #ff8a7a;
+  --a-claude: #f0a27f;
+  --a-codex: #e9e7e1;
+  --a-gemini: #8fb8ff;
+  --a-kimi: #7fe0d0;
+  --a-gpt: #9fe39a;
+
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --ease-enter: cubic-bezier(.22, 1, .36, 1);
+  --dur-press: .12s;
+
+  --font: 'Geist', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --display: 'Bricolage Grotesque', 'Geist', ui-sans-serif, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --r-sm: 8px; --r-md: 12px; --r-lg: 18px;
+  --wrap: min(1280px, calc(100vw - 2 * var(--gut)));
+  --gut: clamp(20px, 4vw, 56px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; overflow-x: clip; background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--font); letter-spacing: -.011em; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+::selection { background: var(--lime); color: var(--lime-ink); }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; border-radius: 6px; }
+.wrap { width: var(--wrap); margin-inline: auto; }
+.mono { font-family: var(--mono); letter-spacing: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: fixed; left: 12px; top: -64px; z-index: 200; padding: 10px 16px; border-radius: 10px; background: var(--lime); color: var(--lime-ink); font-weight: 600; transition: top .2s var(--ease-out); }
+.skip:focus { top: 12px; }
+
+/* React Bits Noise: fine 35mm grain over the whole page */
+.grain { position: fixed; inset: -50%; z-index: 150; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1.2s steps(6) infinite; }
+@keyframes grain { 0% { transform: translate(0, 0) } 20% { transform: translate(-3%, 2%) } 40% { transform: translate(2%, -3%) } 60% { transform: translate(-2%, -1%) } 80% { transform: translate(3%, 3%) } 100% { transform: translate(0, 0) } }
+
+/* ===================================================================== buttons (one pair) */
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; font: 600 15px/1 var(--font); letter-spacing: -.01em; cursor: pointer; white-space: nowrap;
+  transition: transform .15s var(--ease-out), background-color .7s var(--ease-out), box-shadow .15s var(--ease-out), filter .15s var(--ease-out); }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(.97); transition-duration: var(--dur-press); }
+.btn svg { width: 16px; height: 16px; transition: transform .15s var(--ease-out); }
+.btn:hover svg { transform: translateX(2px); }
+.btn-primary { background: var(--lime); color: var(--lime-ink); box-shadow: inset 0 1px 0 #ffffff80, 0 10px 34px -10px #d4ff3a99; overflow: hidden; }
+.btn-primary:hover { filter: brightness(1.06); box-shadow: inset 0 1px 0 #ffffff80, 0 14px 44px -10px #d4ff3acc; }
+/* React Bits SpecularButton: a highlight that glides toward the cursor */
+.btn-primary::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .2s var(--ease-out);
+  background: radial-gradient(120px 60px at var(--mx, 50%) var(--my, 0%), #ffffffb0, transparent 70%); mix-blend-mode: soft-light; }
+.btn-primary:hover::after { opacity: 1; }
+.btn-ghost { background: #ffffff0d; color: var(--ink); box-shadow: inset 0 1px 0 #ffffff14, inset 0 0 0 1px #ffffff14; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.btn-ghost:hover { background: #ffffff1a; }
+.kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; font: 500 11px/1 var(--mono); color: var(--copy); background: #ffffff0f; box-shadow: inset 0 0 0 1px #ffffff17; }
+
+/* ===================================================================== nav (glass shell, React Bits PillNav structure) */
+.nav { position: fixed; top: 14px; left: 50%; z-index: 100; transform: translateX(-50%); width: min(1180px, calc(100% - 24px)); height: 60px; display: flex; align-items: center; gap: 14px; padding: 0 8px 0 18px; border-radius: 18px;
+  background: #07070966; box-shadow: inset 0 1px 0 #ffffff12, inset 0 0 0 1px #ffffff10; backdrop-filter: blur(28px) saturate(1.3); -webkit-backdrop-filter: blur(28px) saturate(1.3); transition: background-color .3s var(--ease-out), box-shadow .3s var(--ease-out); }
+.nav.scrolled { background: #070709d9; box-shadow: inset 0 1px 0 #ffffff12, inset 0 0 0 1px #ffffff10, 0 18px 50px #00000080; }
+.brand { display: flex; align-items: center; gap: 10px; font: 700 19px/1 var(--display); letter-spacing: -.035em; min-height: 44px; }
+.brand-mark { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: var(--lime); color: var(--lime-ink); }
+.brand-mark svg { width: 16px; height: 16px; }
+.nav-links { margin: 0 auto; display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: #ffffff0a; box-shadow: inset 0 1px 0 #ffffff10; }
+.nav-links a { position: relative; display: grid; place-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 14px; color: var(--copy); transition: color .15s var(--ease-out), background-color .15s var(--ease-out); }
+.nav-links a:hover { color: var(--ink); background: #ffffff10; }
+.nav-links a:active { transform: scale(.97); }
+.nav-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.icon-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--copy); cursor: pointer; font: 500 13px/1 var(--font);
+  transition: background-color .15s var(--ease-out), color .15s var(--ease-out), transform .12s var(--ease-out); }
+.icon-btn:hover { background: #ffffff10; color: var(--ink); }
+.icon-btn:active { transform: scale(.96); }
+.icon-btn svg { width: 16px; height: 16px; flex: none; }
+.nav .btn { min-height: 44px; padding: 0 18px; font-size: 14px; }
+
+/* ===================================================================== hero */
+.hero { position: relative; min-height: 100svh; display: flex; align-items: flex-end; overflow: hidden; isolation: isolate; }
+.hero-bg { position: absolute; inset: 0; z-index: -2; }
+.hero-bg.fallback { background:
+  radial-gradient(60% 50% at 70% 35%, #d4ff3a2e, transparent 70%),
+  radial-gradient(1.2px 1.2px at 50% 50%, #d4ff3a55 50%, transparent 51%) 0 0 / 18px 18px; }
+.faulty-terminal-container { width: 100%; height: 100%; overflow: hidden; }
+.hero-bg.faulty-terminal-container { position: absolute; inset: 0; }
+.faulty-terminal-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.hero-scrim { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(90% 70% at 18% 92%, #050506f2 0%, #050506c0 38%, transparent 72%), linear-gradient(180deg, #05050600 55%, #050506 100%); }
+.hero-inner { width: var(--wrap); margin-inline: auto; padding: 140px 0 clamp(40px, 7vh, 72px); display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 40px; }
+.kicker { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 22px; padding: 7px 12px 7px 8px; border-radius: 999px; background: #0a0a0ccc; box-shadow: inset 0 0 0 1px #ffffff14; font: 500 12px/1 var(--mono); letter-spacing: .02em; color: var(--copy); backdrop-filter: blur(10px); }
+.kicker b { padding: 4px 7px; border-radius: 999px; background: var(--lime); color: var(--lime-ink); font-weight: 600; }
+.h1 { margin: 0; font: 700 clamp(52px, 9.4vw, 152px)/.86 var(--display); font-variation-settings: "wdth" 78, "opsz" 96; letter-spacing: -.045em; text-wrap: balance; }
+.h1 .line { display: block; }
+.h1 .hl { color: var(--lime); }
+.lead { max-width: 560px; margin: 26px 0 0; font-size: clamp(16px, 1.35vw, 19px); line-height: 1.55; color: var(--copy); }
+.lead b { color: var(--ink); font-weight: 500; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.hero-side { display: grid; gap: 10px; justify-items: end; padding-bottom: 6px; }
+.status { width: 300px; padding: 14px 16px; border-radius: var(--r-md); background: #08080acc; box-shadow: inset 0 0 0 1px #ffffff14, inset 0 1px 0 #ffffff10; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font: 400 12px/1.75 var(--mono); color: var(--copy); }
+.status .row { display: flex; justify-content: space-between; gap: 12px; }
+.status .row span:last-child { color: var(--ink); }
+.status .on { color: var(--lime) !important; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px var(--lime); vertical-align: 1px; margin-right: 6px; animation: blink 1.6s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .25 } }
+.facts { display: flex; gap: 18px; font: 500 12px/1 var(--mono); color: var(--dim); }
+.facts span::before { content: "■ "; color: var(--lime); }
+
+/* ===================================================================== sections */
+main > section { position: relative; }
+.sec { padding: clamp(96px, 12vh, 140px) 0; }
+.eyebrow { display: inline-flex; gap: 10px; align-items: center; margin: 0 0 18px; font: 500 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.eyebrow i { font-style: normal; color: var(--lime); }
+.h2 { margin: 0; font: 700 clamp(38px, 5.2vw, 80px)/.94 var(--display); font-variation-settings: "wdth" 80, "opsz" 96; letter-spacing: -.04em; text-wrap: balance; }
+.h2 .soft { color: var(--dim); }
+.sub { max-width: 560px; margin: 20px 0 0; font-size: 17px; color: var(--copy); }
+
+/* ===================================================================== workspace moment */
+.ws-sec { height: 100svh; min-height: 760px; padding: 92px 0 28px; display: flex; flex-direction: column; overflow: hidden; }
+.ws-head { display: flex; justify-content: space-between; align-items: end; gap: 40px; }
+.ws-head .h2 { font-size: clamp(34px, 4.2vw, 64px); }
+.ws-head .sub { margin-top: 14px; max-width: 470px; font-size: 16px; }
+.ws-ctl { display: flex; gap: 10px; flex: none; }
+.ws-stage { position: relative; flex: 1; min-height: 0; margin-top: 26px; }
+
+.ws { --files-w: 36%; --bh: 44%; position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: var(--r-lg); }
+.ws-chrome { position: absolute; inset: 0; border-radius: var(--r-lg); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line-2), inset 0 1px 0 #ffffff12, 0 50px 120px -40px #000, 0 0 0 1px #000; pointer-events: none; }
+.ws-top { position: relative; display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line); flex: none; }
+.lights { display: flex; gap: 7px; }
+.lights i { width: 11px; height: 11px; border-radius: 50%; background: #2b2b31; }
+.ws-brand { display: flex; align-items: center; gap: 7px; font: 700 14px/1 var(--display); letter-spacing: -.02em; }
+.ws-brand .brand-mark { width: 20px; height: 20px; border-radius: 6px; }
+.ws-brand .brand-mark svg { width: 12px; height: 12px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; background: #ffffff08; box-shadow: inset 0 0 0 1px var(--line); font: 400 12px/1 var(--mono); color: var(--copy); white-space: nowrap; }
+.ws-toggles { margin-left: auto; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #ffffff08; box-shadow: inset 0 0 0 1px var(--line); }
+.ws-toggles button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); font: 500 12px/1 var(--font); cursor: pointer; transition: background-color .15s var(--ease-out), color .15s var(--ease-out), transform .12s var(--ease-out); }
+.ws-toggles button:hover { color: var(--ink); background: #ffffff0d; }
+.ws-toggles button:active { transform: scale(.96); }
+.ws-toggles button[aria-pressed="true"] { color: var(--ink); background: #ffffff14; box-shadow: inset 0 1px 0 #ffffff12; }
+.ws-toggles button svg { width: 14px; height: 14px; }
+
+.ws-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 7px var(--files-w); padding: 6px; gap: 0; }
+.ws-mid { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) 7px var(--bh); }
+.ws.no-files .ws-body { grid-template-columns: minmax(0, 1fr) 0 0; }
+.ws.no-files .p-files, .ws.no-files .split-files { display: none; }
+.ws.no-browser .ws-mid { grid-template-rows: minmax(0, 1fr) 0 0; }
+.ws.no-browser .p-browser, .ws.no-browser .split-tb { display: none; }
+.ws.max-term .ws-body { grid-template-columns: 1fr 0 0; } .ws.max-term .ws-mid { grid-template-rows: 1fr 0 0; }
+.ws.max-term .p-browser, .ws.max-term .p-files, .ws.max-term .split { display: none; }
+.ws.dragging, .ws.dragging * { cursor: inherit !important; user-select: none; }
+
+.pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-radius: 11px; background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.pane-head { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 6px 0 8px; border-bottom: 1px solid var(--line); flex: none; }
+.pane-tabs { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
+.ptab { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 7px; font: 400 12px/1 var(--mono); color: var(--dim); white-space: nowrap; transition: background-color .2s var(--ease-out), color .2s var(--ease-out); }
+.ptab.on { background: #ffffff0f; color: var(--ink); box-shadow: inset 0 1px 0 #ffffff0d; }
+.ptab .ad { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
+.ptab.busy .ad { opacity: 1; animation: blink 1s steps(2) infinite; }
+.pane-act { margin-left: auto; display: flex; gap: 2px; }
+.pane-act button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); cursor: pointer; transition: background-color .15s var(--ease-out), color .15s var(--ease-out), transform .12s var(--ease-out); }
+.pane-act button:hover { background: #ffffff10; color: var(--ink); }
+.pane-act button:active { transform: scale(.94); }
+.pane-act svg { width: 14px; height: 14px; }
+.pane-tag { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; font: 700 clamp(26px, 3vw, 46px)/1 var(--display); font-variation-settings: "wdth" 80; letter-spacing: -.03em; color: var(--ink); background: #0a0a0cb3; border-radius: inherit; opacity: 0; backdrop-filter: blur(2px); }
+.pane-tag small { display: block; margin-bottom: 8px; font: 500 12px/1 var(--mono); letter-spacing: .08em; color: var(--lime); text-align: center; }
+
+.split { position: relative; z-index: 3; touch-action: none; border-radius: 4px; outline-offset: -1px; }
+.split::after { content: ""; position: absolute; border-radius: 3px; background: var(--line-2); transition: background-color .15s var(--ease-out), transform .15s var(--ease-out); }
+.split-files { cursor: col-resize; } .split-files::after { left: 2px; right: 2px; top: 46%; height: 8%; }
+.split-tb { cursor: row-resize; } .split-tb::after { top: 2px; bottom: 2px; left: 46%; width: 8%; }
+.split:hover::after, .split.active::after { background: var(--lime); }
+
+/* terminal pane */
+.term-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
+.term { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #070708; }
+.term-title { display: flex; justify-content: space-between; padding: 8px 12px 0; font: 500 11px/1 var(--mono); color: var(--dim); text-transform: lowercase; }
+.term-out { flex: 1; min-height: 0; margin: 0; padding: 8px 12px 12px; overflow: hidden; font: 400 12.5px/1.65 var(--mono); color: #d9d7d0; white-space: pre-wrap; word-break: break-word; display: flex; flex-direction: column; justify-content: flex-end; }
+.term-out .l { display: block; }
+.c-dim { color: var(--dim); } .c-lime { color: var(--lime); } .c-good { color: var(--good); } .c-bad { color: var(--bad); } .c-warn { color: var(--warn); } .c-cream { color: var(--cream); } .c-ink { color: var(--ink); }
+.c-claude { color: var(--a-claude); } .c-codex { color: var(--a-codex); } .c-gemini { color: var(--a-gemini); } .c-kimi { color: var(--a-kimi); } .c-gpt { color: var(--a-gpt); }
+.caret { display: inline-block; width: 7px; height: 14px; margin-left: 2px; background: var(--lime); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
+
+/* browser pane */
+.br-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); flex: none; }
+.br-url { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 7px; background: #ffffff08; box-shadow: inset 0 0 0 1px var(--line); font: 400 12px/1 var(--mono); color: var(--copy); overflow: hidden; white-space: nowrap; }
+.br-url .lock { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: none; transition: background-color .3s; }
+.br-url.live .lock { background: var(--good); box-shadow: 0 0 8px var(--good); }
+.br-detect { height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: #ffffff0d; color: var(--copy); font: 500 12px/1 var(--font); cursor: pointer; white-space: nowrap; transition: background-color .15s var(--ease-out), transform .12s var(--ease-out), color .15s; }
+.br-detect:hover { background: #ffffff17; color: var(--ink); }
+.br-detect.pressed { transform: scale(.95); background: var(--lime); color: var(--lime-ink); }
+.br-body { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #0b0b0d; }
+.br-empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; font: 400 12px/1.6 var(--mono); color: var(--dim); transition: opacity .3s var(--ease-out); }
+.br-empty .ports { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 280px; }
+.br-empty .ports span { padding: 3px 6px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line-2); transition: background-color .2s, color .2s; }
+.br-empty .ports span.hit { background: var(--lime); color: var(--lime-ink); box-shadow: none; }
+.br-empty .ports span.miss { opacity: .35; }
+.br-load { position: absolute; top: 0; left: 0; height: 2px; width: 100%; background: var(--lime); transform-origin: left; transform: scaleX(0); z-index: 4; }
+
+/* the user's own app inside the browser pane ("Pocket") */
+.app { --a-bg: #f5f3ee; --a-ink: #18181b; --a-mute: #71717a; --a-card: #ffffff; --a-line: #e7e4dc; position: absolute; inset: 0; display: grid; grid-template-columns: 132px 1fr; background: var(--a-bg); color: var(--a-ink); font: 400 12px/1.45 var(--font); opacity: 0; transition: background-color .6s var(--ease-out), color .6s var(--ease-out); }
+.app.dark { --a-bg: #121214; --a-ink: #f4f4f5; --a-mute: #a1a1aa; --a-card: #1b1b1f; --a-line: #2a2a30; }
+.app aside { padding: 14px 10px; border-right: 1px solid var(--a-line); transition: border-color .6s; }
+.app aside b { display: block; margin: 0 0 12px 6px; font: 700 14px/1 var(--display); letter-spacing: -.02em; }
+.app aside span { display: block; padding: 6px 8px; border-radius: 6px; color: var(--a-mute); }
+.app aside span.on { background: var(--a-card); color: var(--a-ink); box-shadow: 0 0 0 1px var(--a-line); }
+.app section { padding: 16px 18px; min-width: 0; }
+.app h4 { margin: 0 0 12px; font: 600 16px/1.1 var(--font); letter-spacing: -.02em; }
+.app .card { padding: 4px 12px; border-radius: 10px; background: var(--a-card); box-shadow: 0 0 0 1px var(--a-line); transition: background-color .6s, box-shadow .6s; }
+.app .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--a-line); transition: border-color .6s; }
+.app .row:last-child { border: 0; }
+.app .row em { font-style: normal; color: var(--a-mute); }
+.sw { position: relative; width: 32px; height: 18px; border-radius: 99px; background: #d4d4d8; transition: background-color .3s var(--ease-out); flex: none; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .3s var(--ease-out); }
+.sw.on { background: #84cc16; } .sw.on::after { transform: translateX(14px); }
+.row.new { display: none; }
+.app.has-toggle .row.new { display: flex; }
+.row.new.flash { animation: rowflash 1.2s var(--ease-out); }
+@keyframes rowflash { 0% { background: #d4ff3a55; } 100% { background: transparent; } }
+.cursor-fake { position: absolute; z-index: 6; width: 16px; height: 16px; pointer-events: none; opacity: 0; filter: drop-shadow(0 1px 2px #0008); }
+
+/* files pane */
+.fl-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(110px, 36%) 1fr; }
+.tree { padding: 8px 6px; border-right: 1px solid var(--line); font: 400 12px/1 var(--mono); color: var(--copy); overflow: hidden; }
+.tree div { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; border-radius: 6px; white-space: nowrap; transition: background-color .25s, color .25s; }
+.tree .d { color: var(--ink); }
+.tree .i1 { padding-left: 16px; } .tree .i2 { padding-left: 26px; }
+.tree .sel { background: #ffffff0f; color: var(--ink); }
+.tree .badge { margin-left: auto; font-size: 10px; font-weight: 600; }
+.tree .badge.a { color: var(--good); } .tree .badge.m { color: var(--warn); }
+.tree .hidden { display: none; }
+.editor { position: relative; min-width: 0; overflow: hidden; font: 400 12px/1.7 var(--mono); padding: 8px 0; counter-reset: ln; }
+.editor .ln { display: block; padding: 0 12px 0 38px; position: relative; white-space: pre; color: #cfcdc6; }
+.editor .ln::before { counter-increment: ln; content: counter(ln); position: absolute; left: 0; width: 26px; text-align: right; color: #ffffff33; }
+.editor .ln.add { background: #8be3a812; }
+.editor .ln.add::after { content: "+"; position: absolute; left: 29px; color: var(--good); }
+.editor .ln.in { animation: linein .5s var(--ease-out); }
+@keyframes linein { from { background: #d4ff3a33; } }
+.k { color: #c6e86b; } .s { color: var(--cream); } .f { color: #8fb8ff; } .t { color: #f0a27f; } .cm { color: #ffffff47; }
+.toast { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px); padding: 8px 12px; border-radius: 9px; background: #18181c; box-shadow: inset 0 0 0 1px var(--line-2), 0 10px 30px #0009; font: 400 11.5px/1.35 var(--mono); color: var(--copy); opacity: 0; transform: translateY(8px); transition: opacity .25s var(--ease-out), transform .25s var(--ease-out); }
+.toast.show { opacity: 1; transform: none; }
+.toast i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--lime); }
+
+/* ===================================================================== squad */
+.squad-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(40px, 6vw, 96px); align-items: center; }
+.points { margin: 34px 0 0; padding: 0; list-style: none; display: grid; gap: 1px; background: var(--line); border-radius: var(--r-md); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.points li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 16px 18px; background: var(--bg); }
+.points li b { display: block; font-weight: 600; }
+.points li span { color: var(--copy); font-size: 15px; }
+.points .n { font: 500 12px/1.9 var(--mono); color: var(--lime); }
+.diagram { position: relative; aspect-ratio: 1; width: 100%; max-width: 620px; margin-left: auto; }
+.diagram svg { width: 100%; height: 100%; overflow: visible; }
+.diagram .ring { fill: none; stroke: var(--line); stroke-dasharray: 2 6; }
+.diagram .wire { fill: none; stroke: #ffffff1f; stroke-width: 1.2; }
+.diagram .node rect { fill: var(--panel); stroke: var(--line-2); transition: stroke .2s var(--ease-out), fill .2s var(--ease-out); }
+.diagram .node:hover rect { stroke: var(--lime); fill: #121410; }
+.diagram .node text { font: 500 15px var(--mono); fill: var(--ink); }
+.diagram .node .tag { font: 400 11px var(--mono); fill: var(--dim); }
+.diagram .hub circle.core { fill: var(--lime); }
+.diagram .hub circle.halo { fill: none; stroke: var(--lime); opacity: .25; transform-origin: 310px 310px; animation: halo 3s var(--ease-out) infinite; }
+@keyframes halo { 0% { transform: scale(.7); opacity: .5 } 100% { transform: scale(1.5); opacity: 0 } }
+.diagram .hub text { font: 700 17px var(--display); fill: var(--lime-ink); }
+
+/* ===================================================================== details (SpotlightCard bento) */
+.bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; margin-top: 48px; }
+.card { --sx: 50%; --sy: 50%; --sp: 0; position: relative; isolation: isolate; overflow: hidden; min-height: 300px; padding: 26px; border-radius: var(--r-lg); background: #0c0c0f; box-shadow: 0 24px 48px -24px #0009; display: flex; flex-direction: column; transition: transform .2s var(--ease-out); }
+.card:hover { transform: translateY(-2px); }
+.card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: calc(var(--sp) * .16);
+  background: radial-gradient(circle 260px at var(--sx) var(--sy), #d4ff3a, color-mix(in srgb, #d4ff3a 40%, transparent) 35%, transparent 75%); }
+.card::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; padding: 1px;
+  background: radial-gradient(circle 170px at var(--sx) var(--sy), color-mix(in srgb, #d4ff3a calc(var(--sp) * 80%), #ffffff14), #ffffff14 80%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.c-7 { grid-column: span 7; } .c-5 { grid-column: span 5; }
+.card h3 { margin: auto 0 0; padding-top: 24px; font: 600 21px/1.2 var(--font); letter-spacing: -.02em; }
+.card p { margin: 8px 0 0; max-width: 440px; color: var(--copy); font-size: 15px; }
+.frag { position: relative; flex: 1; min-height: 150px; display: grid; place-items: center; border-radius: var(--r-md); background: #08080a; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; font: 400 12px/1.6 var(--mono); }
+
+/* card loops (2.5-4 s, restart on hover) */
+.f-ports { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; padding: 18px 24px; width: 100%; }
+.big-n { font: 700 92px/.8 var(--display); font-variation-settings: "wdth" 78; letter-spacing: -.05em; color: var(--lime); }
+.big-n small { display: block; margin-top: 10px; font: 500 11px/1.4 var(--mono); letter-spacing: .04em; color: var(--dim); }
+.portlist { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.portlist span { padding: 8px 0; border-radius: 7px; text-align: center; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line-2); animation: scan 3.2s var(--ease-out) infinite; animation-delay: calc(var(--i) * 90ms); }
+.portlist span.hit { animation-name: scanhit; }
+@keyframes scan { 0%, 100% { background: transparent; color: var(--dim) } 8% { background: #ffffff14; color: var(--ink) } 20% { background: transparent; color: var(--dim) } }
+@keyframes scanhit { 0%, 100% { background: transparent; color: var(--dim) } 8% { background: #ffffff14; color: var(--ink) } 22%, 92% { background: var(--lime); color: var(--lime-ink) } }
+
+.f-edit { width: 100%; padding: 18px 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.f-edit .ln { display: block; padding: 0 18px 0 46px; position: relative; color: #cfcdc6; white-space: pre; }
+.f-edit .ln::before { content: attr(data-n); position: absolute; left: 14px; width: 20px; text-align: right; color: #ffffff33; }
+.f-edit .ln.hot { animation: hot 3.4s var(--ease-out) infinite; }
+@keyframes hot { 0%, 30% { background: transparent } 36% { background: #d4ff3a40 } 70%, 100% { background: #8be3a812 } }
+.f-edit .pill { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; align-items: center; padding: 7px 11px; border-radius: 99px; background: #18181c; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--copy); animation: pill 3.4s var(--ease-out) infinite; }
+.f-edit .pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); }
+@keyframes pill { 0%, 34% { opacity: 0; transform: translateY(-6px) } 42%, 88% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-6px) } }
+
+.f-conflict .dlg { width: min(330px, 88%); padding: 16px; border-radius: 12px; background: #141417; box-shadow: inset 0 0 0 1px var(--line-2), 0 20px 50px #000a; animation: dlg 3.6s var(--ease-out) infinite; }
+.f-conflict .dlg b { display: block; margin-bottom: 4px; font: 600 13px/1.35 var(--font); color: var(--ink); }
+.f-conflict .dlg span { color: var(--dim); font-size: 11.5px; }
+.f-conflict .btns { display: flex; gap: 6px; margin-top: 12px; }
+.f-conflict .btns em { font-style: normal; padding: 6px 10px; border-radius: 7px; background: #ffffff0f; color: var(--copy); font-size: 11.5px; }
+.f-conflict .btns em.keep { background: var(--lime); color: var(--lime-ink); animation: press 3.6s var(--ease-out) infinite; }
+@keyframes dlg { 0%, 8% { opacity: 0; transform: translateY(10px) scale(.98) } 18%, 82% { opacity: 1; transform: none } 94%, 100% { opacity: 0; transform: translateY(-4px) } }
+@keyframes press { 0%, 56% { transform: none } 60% { transform: scale(.94) } 66%, 100% { transform: none } }
+
+.frag.f-layout { display: block; padding: 18px; }
+.f-layout .lay { width: 100%; height: 100%; min-height: 130px; display: grid; grid-template-columns: var(--c1) 8px minmax(0, 1fr); animation: lay 3s var(--ease-in-out) infinite alternate; }
+.f-layout .col { display: grid; grid-template-rows: var(--r1) 8px minmax(0, 1fr); min-width: 0; }
+.f-layout .b { border-radius: 8px; background: #121216; box-shadow: inset 0 0 0 1px var(--line-2); display: grid; place-items: center; color: var(--dim); font-size: 11px; }
+.f-layout .h, .f-layout .v { position: relative; }
+.f-layout .v::after { content: ""; position: absolute; left: 2px; right: 2px; top: 40%; height: 20%; border-radius: 2px; background: var(--lime); }
+.f-layout .h::after { content: ""; position: absolute; top: 2px; bottom: 2px; left: 42%; width: 16%; border-radius: 2px; background: #ffffff30; }
+@property --c1 { syntax: '<percentage>'; inherits: true; initial-value: 62%; }
+@property --r1 { syntax: '<percentage>'; inherits: true; initial-value: 55%; }
+@keyframes lay { 0% { --c1: 64%; --r1: 58%; } 100% { --c1: 44%; --r1: 38%; } }
+
+.paused .portlist span, .paused .f-edit .ln.hot, .paused .f-edit .pill, .paused .f-conflict .dlg, .paused .f-conflict .btns em.keep, .paused .f-layout .lay,
+.paused .dot, .paused .caret, .paused .ptab.busy .ad, .paused .diagram .hub circle.halo, .paused .grain { animation-play-state: paused !important; }
+
+/* ===================================================================== close */
+.close { min-height: 100svh; display: grid; place-items: center; text-align: center; overflow: hidden; }
+.close-inner { display: grid; justify-items: center; gap: 28px; }
+.mega { margin: 0; font: 800 clamp(64px, 13vw, 230px)/.82 var(--display); font-variation-settings: "wdth" 75, "opsz" 96; letter-spacing: -.045em; }
+.mega .line { display: block; }
+.mega .enc { color: var(--lime); }
+.close p { margin: 0; max-width: 520px; color: var(--copy); font-size: 17px; }
+
+footer { border-top: 1px solid var(--line); }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 96px; font-size: 14px; color: var(--dim); }
+.foot nav { display: flex; gap: 6px; }
+.foot nav a { display: grid; place-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--copy); background-image: linear-gradient(var(--lime), var(--lime)); background-size: 0 1px; background-position: 12px calc(100% - 10px); background-repeat: no-repeat; transition: color .15s var(--ease-out), background-size .25s var(--ease-out); }
+.foot nav a:hover { color: var(--ink); background-size: calc(100% - 24px) 1px; }
+
+/* ===================================================================== command palette (⌘K) */
+.cmdk { position: fixed; inset: 0; z-index: 300; display: grid; place-items: start center; padding-top: 16vh; background: #000a; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; visibility: hidden; transition: opacity .2s var(--ease-out), visibility .2s; }
+.cmdk.open { opacity: 1; visibility: visible; }
+.cmdk-box { width: min(560px, calc(100% - 32px)); border-radius: 16px; background: #0f0f12f2; box-shadow: inset 0 0 0 1px var(--line-2), inset 0 1px 0 #ffffff14, 0 40px 100px #000; overflow: hidden; transform: translateY(6px) scale(.98); transition: transform .2s var(--ease-out); }
+.cmdk.open .cmdk-box { transform: none; }
+.cmdk input { width: 100%; height: 56px; padding: 0 18px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: 400 16px var(--font); outline: none; }
+.cmdk input::placeholder { color: var(--dim); }
+.cmdk ul { list-style: none; margin: 0; padding: 6px; max-height: min(420px, 60vh); overflow: auto; }
+.cmdk li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--copy); cursor: pointer; }
+.cmdk li[aria-selected="true"] { background: #ffffff10; color: var(--ink); }
+.cmdk li .kbd { margin-left: auto; opacity: 0; } .cmdk li[aria-selected="true"] .kbd { opacity: 1; }
+.cmdk li i { width: 8px; height: 8px; border-radius: 2px; background: var(--line-2); }
+.cmdk li[aria-selected="true"] i { background: var(--lime); }
+
+/* ===================================================================== responsive */
+@media (max-width: 1100px) {
+  .nav-links { display: none; }
+  .nav-tools .cmd-label { display: none; }
+  .hero-inner { grid-template-columns: 1fr; }
+  .hero-side { justify-items: start; }
+  .ws-head { flex-direction: column; align-items: start; gap: 18px; }
+}
+@media (max-width: 860px) {
+  .hero-scrim { background: linear-gradient(180deg, #05050633 0%, #050506cc 32%, #050506ee 60%, #050506 100%); }
+  .ws-sec { height: auto; min-height: 0; padding: 110px 0 80px; }
+  .ws-stage { flex: none; height: auto; }
+  .ws { position: relative; inset: auto; }
+  .ws-body { display: flex; flex-direction: column; gap: 6px; }
+  .ws-mid { display: flex; flex-direction: column; gap: 6px; }
+  .split { display: none; }
+  .p-term { height: 380px; } .p-browser { height: 330px; } .p-files { height: 360px; }
+  .term-stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .term-stage .term:first-child { max-height: 150px; }
+  .ws-toggles, .pane-act { display: none; }
+  .ws-top .chip { display: none; }
+  .squad-grid { grid-template-columns: 1fr; }
+  .diagram { margin: 0 auto; }
+  .c-7, .c-5 { grid-column: span 12; }
+}
+@media (max-width: 560px) {
+  .nav { padding-left: 12px; gap: 6px; }
+  .nav-tools .pause-label { display: none; }
+  .nav .btn { padding: 0 14px; }
+  .hero-inner { padding-top: 120px; }
+  .hero-cta .btn { width: 100%; }
+  .status { width: 100%; }
+  .hero-side { justify-items: stretch; }
+  .facts { flex-wrap: wrap; gap: 10px 16px; }
+  .f-ports { grid-template-columns: 1fr; gap: 14px; }
+  .big-n { font-size: 72px; }
+  .app { grid-template-columns: 1fr; } .app aside { display: none; }
+  .fl-body { grid-template-columns: 1fr; } .tree { display: none; }
+  .foot { flex-direction: column; justify-content: center; padding: 24px 0; }
+  .ws-ctl { width: 100%; } .ws-ctl .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  .grain { display: none; }
+}
+</style>
+</head>
+<body>
+<!-- Plan (Taste Skill): kind = software. Deal: Delta's own black + lime, warm ink; Bricolage Grotesque (condensed) / Geist / Geist Mono.
+     Hero effect = React Bits FaultyTerminal (the one WebGL context). Moment = pinned "workspace docks" scrub (GSAP ScrollTrigger),
+     then the live workspace runs a real task. Count = 10 dev ports. Close = type moment with DecryptedText. -->
+<a class="skip" href="#main">Skip to content</a>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="Delta home">
+    <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 21 20H3Z"/></svg></span>
+    Delta
+  </a>
+  <nav class="nav-links" aria-label="Main">
+    <a href="#workspace">Workspace</a>
+    <a href="#squad">Squad</a>
+    <a href="#details">Details</a>
+  </nav>
+  <div class="nav-tools">
+    <button class="icon-btn" id="cmdk-open" type="button" aria-haspopup="dialog" aria-label="Open command menu">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+      <span class="cmd-label">Commands</span><span class="kbd cmd-label">⌘K</span>
+    </button>
+    <button class="icon-btn" id="pause" type="button" aria-pressed="false">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect class="pi" x="4" y="3" width="2.6" height="10" rx="1"/><rect class="pi" x="9.4" y="3" width="2.6" height="10" rx="1"/><path class="pl" d="M5 3.2v9.6c0 .5.5.8.9.5l7.3-4.8a.6.6 0 0 0 0-1L5.9 2.7c-.4-.3-.9 0-.9.5Z" style="display:none"/></svg>
+      <span class="pause-label">Pause motion</span>
+    </button>
+    <a class="btn btn-primary" href="/login">Launch Delta</a>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ============================================================ HERO -->
+  <section class="hero" id="top" aria-labelledby="hero-title" data-enter>
+    <div class="hero-bg" id="ft" aria-hidden="true"></div>
+    <div class="hero-scrim" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <div>
+        <p class="kicker" data-follow><b>NEW</b><span id="kick">The workspace: terminal, browser and files in one window</span></p>
+        <h1 class="h1" id="hero-title">
+          <span class="line">One prompt.</span>
+          <span class="line">Five agents.</span>
+          <span class="line"><span class="hl">One workspace.</span></span>
+        </h1>
+        <p class="lead" data-follow>Delta is the AI dev workspace for people who build with agents. A <b>broker</b> splits your task across Claude Code, Codex, Gemini, Kimi and ChatGPT, and you watch them work in <b>real terminals</b>, a <b>live browser</b> and <b>your own files</b>.</p>
+        <div class="hero-cta" data-follow>
+          <a class="btn btn-primary" href="/login">Launch Delta <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+          <a class="btn btn-ghost" href="#workspace">See the workspace</a>
+        </div>
+      </div>
+      <div class="hero-side" data-follow>
+        <div class="status mono" role="img" aria-label="Broker online, five agents ready, runs on your machine">
+          <div class="row"><span><i class="dot"></i>broker</span><span class="on">online</span></div>
+          <div class="row"><span>agents</span><span>5 ready</span></div>
+          <div class="row"><span>panes</span><span>terminal · browser · files</span></div>
+          <div class="row"><span>runs on</span><span>your machine</span></div>
+        </div>
+        <div class="facts"><span>Your own subscriptions</span><span>Your real repo</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ WORKSPACE (the dealt moment) -->
+  <section class="ws-sec" id="workspace" aria-labelledby="ws-title">
+    <div class="wrap ws-head">
+      <div>
+        <p class="eyebrow"><i>01</i> The workspace</p>
+        <h2 class="h2" id="ws-title">Terminal, browser, files. <span class="soft">One window.</span></h2>
+        <p class="sub">Agents type in real terminals. Your dev server loads in the browser pane. Their edits land in the file pane the second they hit disk.</p>
+      </div>
+      <div class="ws-ctl">
+        <button class="btn btn-ghost" type="button" id="replay">Replay the task <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5V5h2.5"/></svg></button>
+      </div>
+    </div>
+    <div class="wrap ws-stage">
+      <div class="ws" id="ws" role="region" aria-label="Interactive Delta workspace preview">
+        <div class="ws-chrome" aria-hidden="true"></div>
+        <div class="ws-top">
+          <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+          <span class="ws-brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 21 20H3Z"/></svg></span>Delta</span>
+          <span class="chip">~/code/pocket-app</span>
+          <span class="chip" id="branch">main</span>
+          <div class="ws-toggles" role="group" aria-label="Show panes">
+            <button type="button" data-pane="term" aria-pressed="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 5 3 3-3 3M8 11h5"/></svg>Terminal</button>
+            <button type="button" data-pane="browser" aria-pressed="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 6h12"/></svg>Browser</button>
+            <button type="button" data-pane="files" aria-pressed="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h6l4 4v7H3Z"/><path d="M9 2.5v4h4"/></svg>Files</button>
+          </div>
+        </div>
+        <div class="ws-body">
+          <div class="ws-mid">
+            <!-- Terminal -->
+            <div class="pane p-term" data-p="term">
+              <div class="pane-tag"><div><small>01</small>Terminal</div></div>
+              <div class="pane-head">
+                <div class="pane-tabs">
+                  <span class="ptab on" data-agent="broker"><i class="ad c-lime"></i>broker</span>
+                  <span class="ptab c-claude" data-agent="claude"><i class="ad"></i>claude</span>
+                  <span class="ptab c-codex" data-agent="codex"><i class="ad"></i>codex</span>
+                  <span class="ptab c-gemini" data-agent="gemini"><i class="ad"></i>gemini</span>
+                </div>
+                <div class="pane-act">
+                  <button type="button" data-max="term" aria-label="Maximise terminal" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></button>
+                </div>
+              </div>
+              <div class="term-stage">
+                <div class="term"><div class="term-title"><span>broker</span><span>zsh</span></div><pre class="term-out" id="t-broker" aria-live="off"></pre></div>
+                <div class="term"><div class="term-title"><span>agents</span><span id="t-count">idle</span></div><pre class="term-out" id="t-agents" aria-live="off"></pre></div>
+              </div>
+            </div>
+            <div class="split split-tb" id="split-tb" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Resize browser pane"></div>
+            <!-- Browser -->
+            <div class="pane p-browser" data-p="browser">
+              <div class="pane-tag"><div><small>02</small>Browser</div></div>
+              <div class="pane-head">
+                <div class="pane-tabs"><span class="ptab on" id="br-tab">New tab</span></div>
+                <div class="pane-act">
+                  <button type="button" data-hide="browser" aria-label="Hide browser pane"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+                </div>
+              </div>
+              <div class="br-bar">
+                <div class="br-url" id="br-url"><i class="lock"></i><span id="br-addr">Enter an address, or find your dev server</span></div>
+                <button type="button" class="br-detect" id="br-detect">Detect dev server</button>
+              </div>
+              <div class="br-body">
+                <div class="br-load" id="br-load"></div>
+                <div class="br-empty" id="br-empty">
+                  <span>Checking the usual dev ports…</span>
+                  <div class="ports" id="br-ports"></div>
+                </div>
+                <div class="app" id="app">
+                  <aside><b>Pocket</b><span>Overview</span><span>Budgets</span><span>Accounts</span><span class="on">Settings</span></aside>
+                  <section>
+                    <h4>Settings</h4>
+                    <div class="card">
+                      <div class="row"><span>Currency</span><em>EUR</em></div>
+                      <div class="row"><span>Weekly summary</span><i class="sw on"></i></div>
+                      <div class="row new" id="row-dark"><span>Dark mode</span><i class="sw" id="sw-dark"></i></div>
+                      <div class="row"><span>Language</span><em>English</em></div>
+                    </div>
+                  </section>
+                </div>
+                <svg class="cursor-fake" id="cursor" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1.5v12l3.3-3 2.3 5 2-.9-2.2-4.9h4.4Z" fill="#fff" stroke="#000" stroke-width="1"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="split split-files" id="split-files" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize files pane"></div>
+          <!-- Files -->
+          <div class="pane p-files" data-p="files">
+            <div class="pane-tag"><div><small>03</small>Files</div></div>
+            <div class="pane-head">
+              <div class="pane-tabs"><span class="ptab on" id="fl-tab">Page.tsx</span></div>
+              <div class="pane-act">
+                <button type="button" data-hide="files" aria-label="Hide files pane"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+              </div>
+            </div>
+            <div class="fl-body">
+              <div class="tree" id="tree">
+                <div class="d">▾ src</div>
+                <div class="d i1">▾ settings</div>
+                <div class="i2" id="tr-page">Page.tsx<span class="badge"></span></div>
+                <div class="d i1">▾ ui</div>
+                <div class="i2" id="tr-btn">Button.tsx</div>
+                <div class="i2 hidden" id="tr-toggle">DarkModeToggle.tsx<span class="badge a">A</span></div>
+                <div class="i1" id="tr-css">app.css<span class="badge"></span></div>
+                <div class="i1">main.tsx</div>
+                <div>package.json</div>
+              </div>
+              <div class="editor" id="editor"></div>
+            </div>
+            <div class="toast" id="toast" role="status"><i></i><span id="toast-t"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ SQUAD -->
+  <section class="sec" id="squad" aria-labelledby="squad-title">
+    <div class="wrap squad-grid">
+      <div>
+        <p class="eyebrow"><i>02</i> The squad</p>
+        <h2 class="h2" id="squad-title">One broker hands out the work.</h2>
+        <p class="sub">Type a task once. The broker splits it into steps, picks the agent and the model for each one, has another agent review the diff, then merges one branch into your repo.</p>
+        <ul class="points">
+          <li><span class="n">01</span><div><b>Your plans, not an API bill</b><span>Agents sign in with the Claude and ChatGPT subscriptions you already pay for.</span></div></li>
+          <li><span class="n">02</span><div><b>A branch per run</b><span>Every task works on its own branch, so main stays clean until you merge.</span></div></li>
+          <li><span class="n">03</span><div><b>It asks before it guesses</b><span>See the plan first, change it, then say go.</span></div></li>
+        </ul>
+      </div>
+      <div class="diagram" aria-hidden="true">
+        <svg viewBox="0 0 620 620" id="hub">
+          <circle class="ring" cx="310" cy="310" r="218"/>
+          <g id="wires"></g>
+          <g id="pulses"></g>
+          <g id="nodes"></g>
+          <g class="hub">
+            <circle class="halo" cx="310" cy="310" r="62" stroke-width="1.5"/>
+            <circle class="core" cx="310" cy="310" r="56"/>
+            <text x="310" y="316" text-anchor="middle">broker</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ DETAILS -->
+  <section class="sec" id="details" aria-labelledby="details-title">
+    <div class="wrap">
+      <p class="eyebrow"><i>03</i> The details</p>
+      <h2 class="h2" id="details-title">Small things the workspace gets right.</h2>
+      <div class="bento" id="bento">
+        <article class="card c-7" data-loop>
+          <div class="frag">
+            <div class="f-ports">
+              <div class="big-n"><span id="count">10</span><small>dev ports<br>checked at once</small></div>
+              <div class="portlist mono" id="portlist"></div>
+            </div>
+          </div>
+          <h3>Finds your dev server</h3>
+          <p>One click checks the usual ports and opens what answers in the browser pane. It never opens the dashboard by mistake.</p>
+        </article>
+        <article class="card c-5" data-loop>
+          <div class="frag">
+            <div class="f-edit">
+              <span class="ln" data-n="12">  <span class="k">return</span> (</span>
+              <span class="ln hot" data-n="13">    &lt;<span class="t">DarkModeToggle</span> /&gt;</span>
+              <span class="ln" data-n="14">    &lt;<span class="t">Language</span> /&gt;</span>
+              <span class="ln" data-n="15">  );</span>
+              <span class="pill"><i></i>codex edited · reloaded</span>
+            </div>
+          </div>
+          <h3>Sees agent edits land</h3>
+          <p>When an agent changes the file you have open, the editor reloads it on the spot.</p>
+        </article>
+        <article class="card c-5" data-loop>
+          <div class="frag f-conflict">
+            <div class="dlg">
+              <b>This file changed on disk after you opened it.</b>
+              <span>app.css · you have unsaved edits</span>
+              <div class="btns"><em class="keep">Keep mine</em><em>Load theirs</em></div>
+            </div>
+          </div>
+          <h3>Never overwrites your edits</h3>
+          <p>If an agent and you touch the same file, Delta stops and asks which version wins.</p>
+        </article>
+        <article class="card c-7" data-loop>
+          <div class="frag f-layout">
+            <div class="lay mono">
+              <div class="col"><div class="b">terminal</div><div class="h"></div><div class="b">browser</div></div>
+              <div class="v"></div>
+              <div class="b">files</div>
+            </div>
+          </div>
+          <h3>Drag, hide or maximise any pane</h3>
+          <p>Every divider drags and takes the arrow keys. Delta remembers the layout for next time.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ CLOSE (type moment) -->
+  <section class="close" id="start" aria-labelledby="close-title">
+    <div class="wrap close-inner">
+      <h2 class="mega" id="close-title"><span class="line">Your squad</span><span class="line">is <span class="enc" id="enc">waiting.</span></span></h2>
+      <p>Runs on your machine, in your repo, with the subscriptions you already have.</p>
+      <a class="btn btn-primary" href="/login">Launch Delta <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>© 2026 Delta</span>
+    <nav aria-label="Footer"><a href="/platform">Platform</a><a href="/login">Sign in</a><a href="#top">Back to top</a></nav>
+  </div>
+</footer>
+
+<!-- Command menu -->
+<div class="cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Command menu">
+  <div class="cmdk-box">
+    <input id="cmdk-in" type="text" placeholder="Type a command…" aria-label="Command" autocomplete="off" role="combobox" aria-controls="cmdk-list" aria-expanded="true">
+    <ul id="cmdk-list" role="listbox"></ul>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/SplitText.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrambleTextPlugin.min.js"></script>
+<script>
+/* FaultyTerminal: vanilla port of React Bits (reactbits.dev/backgrounds/faulty-terminal), MIT + Commons Clause. Shaders, defaults and timing unchanged. */
+(() => {
+
+
+const INTRO_SECONDS = 2;
+const MAX_CLICKS = 4;
+const CLICK_SECONDS = { glitch: 0.7, degauss: 1.6 };
+const GLYPHS = { blocks: 0, dots: 1, characters: 2 };
+const CLICKS = { none: 0, glitch: 1, degauss: 2 };
+
+const FONT = [
+  ['.###.', '#..##', '#.#.#', '##..#', '.###.'],
+  ['..#..', '.##..', '..#..', '..#..', '.###.'],
+  ['####.', '....#', '.###.', '#....', '#####'],
+  ['####.', '....#', '.###.', '....#', '####.'],
+  ['#..#.', '#..#.', '#####', '...#.', '...#.'],
+  ['#####', '#....', '####.', '....#', '####.'],
+  ['.###.', '#....', '####.', '#...#', '.###.'],
+  ['#####', '....#', '...#.', '..#..', '..#..'],
+  ['.###.', '#...#', '.###.', '#...#', '.###.'],
+  ['.###.', '#...#', '.####', '....#', '.###.'],
+  ['.###.', '#...#', '#####', '#...#', '#...#'],
+  ['####.', '#...#', '####.', '#...#', '####.'],
+  ['.####', '#....', '#....', '#....', '.####'],
+  ['####.', '#...#', '#...#', '#...#', '####.'],
+  ['#####', '#....', '####.', '#....', '#####'],
+  ['#####', '#....', '####.', '#....', '#....'],
+  ['.....', '..#..', '.###.', '..#..', '.....'],
+  ['.....', '.....', '.###.', '.....', '.....'],
+  ['.#...', '..#..', '...#.', '..#..', '.#...'],
+  ['....#', '...#.', '..#..', '.#...', '#....'],
+  ['.....', '#.#.#', '.###.', '#.#.#', '.....'],
+  ['.....', '#####', '.....', '#####', '.....'],
+  ['.....', '.....', '.....', '.....', '#####']
+];
+
+const FONT_BITS = FONT.map(rows =>
+  rows.reduce((bits, row, r) => {
+    let value = bits;
+    for (let c = 0; c < 5; c++) if (row[c] === '#') value += 2 ** (r * 5 + c);
+    return value;
+  }, 0)
+);
+
+const VERTEX = `#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const PATTERN = `
+float time;
+
+float noise(vec2 p) {
+  return sin(p.x * 10.0) * sin(p.y * (3.0 + sin(time * 0.090909))) + 0.2;
+}
+
+mat2 rotate(float angle) {
+  float c = cos(angle);
+  float s = sin(angle);
+  return mat2(c, -s, s, c);
+}
+
+float fbm(vec2 p) {
+  p *= 1.1;
+  float f = 0.0;
+  float amp = 0.5 * uNoiseAmp;
+  mat2 modify0 = rotate(time * 0.02);
+  f += amp * noise(p);
+  p = modify0 * p * 2.0;
+  amp *= 0.454545;
+  mat2 modify1 = rotate(time * 0.02);
+  f += amp * noise(p);
+  p = modify1 * p * 2.0;
+  amp *= 0.454545;
+  f += amp * noise(p);
+  return f;
+}
+
+float pattern(vec2 p) {
+  vec2 offset1 = vec2(1.0);
+  vec2 offset0 = vec2(0.0);
+  mat2 rot01 = rotate(0.1 * time);
+  mat2 rot1 = rotate(0.1);
+  vec2 q = vec2(fbm(p + offset1), fbm(rot01 * p + offset1));
+  vec2 r = vec2(fbm(rot1 * q + offset0), fbm(q + offset0));
+  return fbm(p + r);
+}
+`;
+
+const CELL_FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+
+uniform float iTime;
+uniform vec2 uGridMul;
+uniform float uNoiseAmp;
+uniform float uScale;
+uniform vec2 uMouse;
+uniform float uMouseStrength;
+uniform float uUseMouse;
+uniform float uPageLoadProgress;
+uniform float uUsePageLoadAnimation;
+uniform ivec2 uOrigin;
+uniform sampler2D uPrev0;
+uniform sampler2D uPrev1;
+uniform float uDecay;
+uniform float uFresh;
+uniform float uHover;
+
+layout(location = 0) out vec4 outRings;
+layout(location = 1) out vec4 outExtra;
+${PATTERN}
+void main() {
+  time = iTime * 0.333333;
+  ivec2 texel = ivec2(gl_FragCoord.xy);
+  vec2 grid = uGridMul * 15.0;
+  vec2 s = vec2(texel + uOrigin) / grid;
+  float intensity = pattern(s * 0.1) * 1.3 - 0.03;
+  float lift = 0.0;
+  float strike = 0.0;
+
+  if (uUseMouse > 0.5) {
+    vec2 mouseWorld = uMouse * uScale;
+    float distToMouse = distance(s, mouseWorld);
+    float mouseInfluence = exp(-distToMouse * 8.0) * uMouseStrength * 10.0;
+    intensity += mouseInfluence;
+    float ripple = sin(distToMouse * 20.0 - iTime * 5.0) * 0.1 * mouseInfluence;
+    intensity += ripple;
+    lift = mouseInfluence;
+  }
+
+  if (uUsePageLoadAnimation > 0.5) {
+    float cellRandom = fract(sin(dot(s, vec2(12.9898, 78.233))) * 43758.5453);
+    float cellDelay = cellRandom * 0.8;
+    float cellProgress = clamp((uPageLoadProgress - cellDelay) / 0.2, 0.0, 1.0);
+    float fadeAlpha = smoothstep(0.0, 1.0, cellProgress);
+    intensity *= fadeAlpha;
+    strike = sin(3.14159265 * cellProgress) * step(0.1, intensity);
+  }
+
+  vec4 on0 = step(vec4(0.1), intensity - vec4(0.0, 1.0, 2.0, 4.0) * 0.0625);
+  vec2 on1 = step(vec2(0.1), intensity - vec2(5.0, 8.0) * 0.0625);
+  float level = clamp((intensity - 0.1) / 0.6, 0.0, 1.0);
+  float heat = max(clamp(lift / 3.0, 0.0, 1.0) * uHover, strike);
+
+  vec4 prev0 = texelFetch(uPrev0, texel, 0) * (1.0 - uFresh);
+  vec4 prev1 = texelFetch(uPrev1, texel, 0) * (1.0 - uFresh);
+  vec4 fade0 = max(prev0 * uDecay - 1.0 / 255.0, 0.0);
+  vec4 fade1 = max(prev1 * uDecay - 1.0 / 255.0, 0.0);
+
+  outRings = max(on0, fade0);
+  outExtra = vec4(max(on1, fade1.xy), max(level, fade1.z), max(heat, fade1.w));
+}`;
+
+const fontArray = `const uint FONT[${FONT_BITS.length}] = uint[${FONT_BITS.length}](${FONT_BITS.map(
+  bits => `${bits}u`
+).join(', ')});`;
+
+const MAIN_FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+
+uniform float iTime;
+uniform vec3 iResolution;
+uniform float uScale;
+uniform vec2 uGridMul;
+uniform float uDigitSize;
+uniform float uScanlineIntensity;
+uniform float uGlitchAmount;
+uniform float uFlickerAmount;
+uniform float uChromaticAberration;
+uniform float uDither;
+uniform float uCurvature;
+uniform vec3 uTint;
+uniform float uBrightness;
+uniform float uLightMode;
+uniform sampler2D uRings0;
+uniform sampler2D uRings1;
+uniform ivec2 uOrigin;
+uniform ivec2 uCellCount;
+uniform int uGlyphs;
+uniform float uGlow;
+uniform float uScramble;
+uniform float uMouseGlow;
+uniform float uVignette;
+uniform vec4 uClicks[${MAX_CLICKS}];
+uniform int uClickMode;
+uniform float uClickSeconds;
+uniform float uClock;
+
+out vec4 outColor;
+
+${fontArray}
+
+float time;
+float clickTear;
+float clickSplit;
+float pixelHeat;
+
+float hash21(vec2 p) {
+  p = fract(p * 234.56);
+  p += dot(p, p + 34.56);
+  return fract(p.x * p.y);
+}
+
+float hashCell(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+ivec2 cellTexel(vec2 cell) {
+  return clamp(ivec2(cell) - uOrigin, ivec2(0), uCellCount - 1);
+}
+
+float ringValue(float n, vec4 r0, vec4 r1) {
+  if (n < 0.5) return r0.x;
+  if (n < 1.5) return r0.y;
+  if (n < 2.5) return r0.z;
+  if (n < 4.5) return r0.w;
+  if (n < 5.5) return r1.x;
+  return r1.y;
+}
+
+float digit(vec2 p) {
+  vec2 grid = uGridMul * 15.0;
+  vec2 cell = floor(p * grid);
+  ivec2 texel = cellTexel(cell);
+  vec4 r0 = texelFetch(uRings0, texel, 0);
+  vec4 r1 = texelFetch(uRings1, texel, 0);
+  float boost = 1.0 + r1.w * uMouseGlow * 1.3;
+  pixelHeat = max(pixelHeat, r1.w);
+  p = fract(p * grid);
+  p *= uDigitSize;
+
+  float px5 = p.x * 5.0;
+  float py5 = (1.0 - p.y) * 5.0;
+  float x = fract(px5);
+  float y = fract(py5);
+  float i = floor(py5) - 2.0;
+  float j = floor(px5) - 2.0;
+  float inside = step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0);
+
+  if (uGlyphs == 2) {
+    float rate = 1.2 + r1.w * uScramble * 18.0;
+    float phase = hashCell(cell * 1.37 + 4.1);
+    float epoch = floor(iTime * rate + phase * 7.0);
+    float pick = hashCell(cell + vec2(epoch * 0.731, epoch * 1.913));
+    uint glyph = FONT[int(min(pick * float(FONT.length()), float(FONT.length()) - 1.0))];
+    int bit = int(i + 2.0) * 5 + int(j + 2.0);
+    float lit = float((glyph >> uint(clamp(bit, 0, 24))) & 1u);
+    float glow = max(r0.x, r1.z);
+    float shade = 0.35 + 0.65 * r1.z;
+    return inside * lit * glow * shade * boost * (0.2 + y * 0.8) * (0.75 + x * 0.25);
+  }
+
+  float n = i * i + j * j;
+  float on = ringValue(n, r0, r1);
+  if (uGlyphs == 1) {
+    vec2 d = vec2(x, y) - 0.5;
+    float radius = 0.36 + 0.06 * on;
+    float edge = fwidth(px5) * 0.75;
+    float dot = 1.0 - smoothstep(radius - edge, radius + edge, length(d));
+    return inside * on * dot * boost * (0.55 + 0.45 * (1.0 - length(d) / 0.5));
+  }
+  float brightness = on * (0.2 + y * 0.8) * (0.75 + x * 0.25);
+  return inside * brightness * boost;
+}
+
+float onOff(float a, float b, float c) {
+  return step(c, sin(iTime + a * cos(iTime * b))) * uFlickerAmount;
+}
+
+float displace(vec2 look) {
+  float y = look.y - mod(iTime * 0.25, 1.0);
+  float window = 1.0 / (1.0 + 50.0 * y * y);
+  return sin(look.y * 20.0 + iTime) * 0.0125 * onOff(4.0, 2.0, 0.8) * (1.0 + cos(iTime * 60.0)) * window;
+}
+
+vec2 getLight(vec2 p) {
+  float bar = step(mod(p.y + time * 20.0, 1.0), 0.2) * 0.4 + 1.0;
+  bar *= uScanlineIntensity;
+
+  float displacement = displace(p);
+  p.x += displacement;
+
+  if (uGlitchAmount != 1.0) {
+    float extra = displacement * (uGlitchAmount - 1.0);
+    p.x += extra;
+  }
+
+  p.x += clickTear;
+
+  float middle = digit(p);
+
+  const float off = 0.002;
+  float sum = digit(p + vec2(-off, -off)) + digit(p + vec2(0.0, -off)) + digit(p + vec2(off, -off)) +
+              digit(p + vec2(-off, 0.0)) + digit(p + vec2(0.0, 0.0)) + digit(p + vec2(off, 0.0)) +
+              digit(p + vec2(-off, off)) + digit(p + vec2(0.0, off)) + digit(p + vec2(off, off));
+
+  return vec2(0.9 * middle, sum * 0.1 * bar);
+}
+
+float glowAt(vec2 p) {
+  vec2 grid = uGridMul * 15.0;
+  vec2 cell = floor(p * grid);
+  vec2 cellPx = iResolution.xy / (uScale * grid);
+  float sigma = 0.5 * min(cellPx.x, cellPx.y);
+  float center = 0.5 * min(1.0, 1.0 / max(uDigitSize, 0.001));
+  float total = 0.0;
+  for (int oy = -1; oy <= 1; oy++) {
+    for (int ox = -1; ox <= 1; ox++) {
+      vec2 c = cell + vec2(float(ox), float(oy));
+      ivec2 texel = cellTexel(c);
+      vec4 r0 = texelFetch(uRings0, texel, 0);
+      vec4 r1 = texelFetch(uRings1, texel, 0);
+      float emission = uGlyphs == 2
+        ? max(r0.x, r1.z) * (0.35 + 0.65 * r1.z) * 0.45
+        : (r0.x + 4.0 * (r0.y + r0.z + r0.w + r1.y) + 8.0 * r1.x) / 25.0;
+      emission *= 1.0 + r1.w * uMouseGlow * 1.6;
+      vec2 d = (p - (c + center) / grid) * iResolution.xy / uScale;
+      total += emission * exp(-dot(d, d) / (2.0 * sigma * sigma));
+    }
+  }
+  return total;
+}
+
+vec2 barrel(vec2 uv) {
+  vec2 c = uv * 2.0 - 1.0;
+  float r2 = dot(c, c);
+  c *= 1.0 + uCurvature * r2;
+  return c * 0.5 + 0.5;
+}
+
+void main() {
+  time = iTime * 0.333333;
+  vec2 uv = gl_FragCoord.xy / iResolution.xy;
+
+  if (uCurvature != 0.0) {
+    uv = barrel(uv);
+  }
+
+  clickTear = 0.0;
+  clickSplit = 0.0;
+  if (uClickMode > 0) {
+    for (int k = 0; k < ${MAX_CLICKS}; k++) {
+      vec4 click = uClicks[k];
+      if (click.w <= 0.0) continue;
+      float age = uClock - click.z;
+      if (age < 0.0 || age > uClickSeconds) continue;
+      float life = age / uClickSeconds;
+      float envelope = (1.0 - life) * (1.0 - life);
+      if (uClickMode == 1) {
+        float tick = floor(age * 30.0);
+        float bands = 14.0 + 26.0 * hashCell(vec2(click.z, tick * 0.37));
+        float row = floor(uv.y * bands);
+        float pickRow = hashCell(vec2(row + tick * 7.0, click.z * 17.0));
+        float torn = step(0.42, pickRow);
+        float reach = exp(-abs(uv.y - click.y) * 2.5);
+        float shift = (hashCell(vec2(row * 1.7 + tick, click.z)) - 0.5) * 0.22;
+        clickTear += shift * torn * envelope * reach;
+        clickSplit = max(clickSplit, envelope * reach * (0.4 + 0.6 * torn));
+      } else {
+        vec2 aspect = vec2(iResolution.x / iResolution.y, 1.0);
+        vec2 delta = (uv - click.xy) * aspect;
+        float dist = length(delta);
+        float front = age * 1.6;
+        float band = exp(-pow((dist - front) / 0.18, 2.0));
+        float wave = sin((dist - front) * 40.0) * band;
+        uv += delta / aspect * wave * 0.05 * envelope;
+        clickSplit = max(clickSplit, envelope * band);
+      }
+    }
+  }
+
+  vec2 p = uv * uScale;
+  pixelHeat = 0.0;
+  vec2 lightG = getLight(p);
+  float heat = pixelHeat;
+  vec2 lightR = lightG;
+  vec2 lightB = lightG;
+
+  float split = uChromaticAberration + clickSplit * 6.0;
+  if (split != 0.0) {
+    vec2 ca = vec2(split) / iResolution.xy;
+    lightR = getLight(p + ca);
+    lightB = getLight(p - ca);
+  }
+
+  if (uGlow > 0.0) {
+    float bloom = uGlow * 0.2 * glowAt(p);
+    lightR.y += bloom;
+    lightG.y += bloom;
+    lightB.y += bloom;
+  }
+
+  vec3 core = vec3(lightR.x, lightG.x, lightB.x);
+  vec3 halo = vec3(lightR.y, lightG.y, lightB.y);
+  vec3 raw = core + halo;
+
+  vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+  float peak = max(uTint.r, max(uTint.g, uTint.b));
+  float phosphor = clamp(uGlow, 0.0, 1.0);
+  vec3 vividTint = clamp(mix(vec3(dot(uTint, luma)), uTint, 1.0 + 0.8 * phosphor), 0.0, 1.0);
+  vec3 coreTint = mix(uTint, vec3(peak), phosphor * 0.45 * smoothstep(0.45, 0.9, core));
+  vec3 col = core * coreTint + halo * vividTint;
+  col += (vec3(1.0) - uTint) * min(raw, vec3(1.0)) * heat * uMouseGlow * 0.6;
+  col *= uBrightness;
+
+  if (uVignette > 0.0) {
+    float edge = 0.04 + 0.22 * uVignette;
+    vec2 fade = smoothstep(vec2(0.0), vec2(edge), uv) * smoothstep(vec2(0.0), vec2(edge), 1.0 - uv);
+    float mask = fade.x * fade.y;
+    mask = mask * mask * (3.0 - 2.0 * mask);
+    float keep = mix(1.0, mask, clamp(uVignette * 1.5, 0.0, 1.0));
+    col *= keep;
+    core *= keep;
+    halo *= keep;
+  }
+
+  if (uLightMode > 0.5) {
+    vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    float lum = dot(uTint, luma);
+    float peak = max(uTint.r, max(uTint.g, uTint.b));
+    vec3 hue = uTint / max(peak, 0.0001);
+    vec3 vivid = clamp(mix(vec3(dot(hue, luma)), hue, 1.6), 0.0, 1.0);
+    vivid = clamp(vivid * (0.3 / max(dot(vivid, luma), 0.0001)), 0.0, 1.0);
+    vec3 ink = mix(uTint, vivid, smoothstep(0.3, 0.6, lum));
+    vec3 cover = (core * 1.15 + halo * 0.4) * uBrightness * (1.0 + heat * uMouseGlow * 0.4);
+    if (uDither > 0.0) cover += (hash21(gl_FragCoord.xy) - 0.5) * (uDither * 0.003922);
+    cover = clamp(cover, 0.0, 0.94);
+    float alpha = max(cover.r, max(cover.g, cover.b));
+    outColor = vec4(alpha - cover * (1.0 - ink), alpha);
+    return;
+  }
+
+  if (uDither > 0.0) {
+    float rnd = hash21(gl_FragCoord.xy);
+    col += (rnd - 0.5) * (uDither * 0.003922);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  outColor = vec4(col, max(col.r, max(col.g, col.b)));
+}`;
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+const compile = (gl, type, source) => {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
+  gl.deleteShader(shader);
+  return null;
+};
+
+const link = (gl, fragmentSource) => {
+  const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
+  const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource);
+  const program = gl.createProgram();
+  if (!vertex || !fragment || !program) return null;
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program);
+    return null;
+  }
+  const uniforms = {};
+  const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < count; i++) {
+    const info = gl.getActiveUniform(program, i);
+    if (!info) continue;
+    const name = info.name.replace(/\[0\]$/, '');
+    uniforms[name] = gl.getUniformLocation(program, name);
+  }
+  return { program, uniforms };
+};
+
+const hexToRgb = hex => {
+  let h = String(hex || '#ffffff')
+    .replace('#', '')
+    .trim();
+  if (h.length === 3 || h.length === 4)
+    h = h
+      .slice(0, 3)
+      .split('')
+      .map(c => c + c)
+      .join('');
+  const num = parseInt(h.slice(0, 6), 16);
+  if (Number.isNaN(num)) return [1, 1, 1];
+  return [((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
+};
+
+function FaultyTerminal(container, {
+  scale = 1,
+  gridMul = [2, 1],
+  digitSize = 1.5,
+  timeScale = 0.3,
+  pause = false,
+  scanlineIntensity = 0.3,
+  glitchAmount = 1,
+  flickerAmount = 1,
+  noiseAmp = 1,
+  chromaticAberration = 0,
+  dither = 0,
+  curvature = 0.2,
+  tint = '#ffffff',
+  mouseReact = true,
+  mouseStrength = 0.2,
+  pageLoadAnimation = true,
+  brightness = 1,
+  glyphs = 'blocks',
+  glow = 0.5,
+  persistence = 0.5,
+  scramble = 0.5,
+  mouseGlow = 0.6,
+  vignette = 0.25,
+  clickEffect = 'glitch',
+  variation,
+  lightMode = false,
+  dpr,
+} = {}) {
+  const canvasEl = document.createElement('canvas');
+  canvasEl.className = 'faulty-terminal-canvas';
+  canvasEl.setAttribute('aria-hidden', 'true');
+  container.classList.add('faulty-terminal-container');
+  container.appendChild(canvasEl);
+  const containerRef = { current: container };
+  const canvasRef = { current: canvasEl };
+  const wakeRef = { current: null };
+  const settings = {
+    scale: Math.max(0.05, scale),
+    gridX: Math.max(0.1, (gridMul?.[0] ?? 2) * 15),
+    gridY: Math.max(0.1, (gridMul?.[1] ?? 1) * 15),
+    digitSize,
+    timeScale,
+    pause,
+    scanlineIntensity,
+    glitchAmount,
+    flickerAmount,
+    noiseAmp,
+    chromaticAberration,
+    dither: typeof dither === 'boolean' ? (dither ? 1 : 0) : dither,
+    curvature,
+    tint,
+    mouseReact,
+    mouseStrength,
+    pageLoadAnimation,
+    brightness,
+    glyphs: GLYPHS[glyphs] ?? 0,
+    glow: clamp(glow, 0, 3),
+    persistence: clamp(persistence, 0, 1),
+    scramble: clamp(scramble, 0, 1),
+    mouseGlow: clamp(mouseGlow, 0, 1),
+    vignette: clamp(vignette, 0, 1),
+    clickEffect: CLICKS[clickEffect] ?? 0,
+    clickSeconds: CLICK_SECONDS[clickEffect] ?? 1,
+    variation,
+    lightMode,
+    dpr
+  };
+  const settingsRef = { current: settings };
+
+  const destroy = (() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    const gl = canvas?.getContext('webgl2', {
+      alpha: true,
+      premultipliedAlpha: true,
+      antialias: false,
+      depth: false,
+      stencil: false
+    });
+    if (!container || !canvas || !gl) return undefined;
+    const cellShader = link(gl, CELL_FRAGMENT);
+    const mainShader = link(gl, MAIN_FRAGMENT);
+    if (!cellShader || !mainShader) return undefined;
+    const cu = cellShader.uniforms;
+    const mu = mainShader.uniforms;
+    const vao = gl.createVertexArray();
+
+    const makeTexture = () => {
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      return texture;
+    };
+    const targets = [0, 1].map(() => {
+      const rings = makeTexture();
+      const extra = makeTexture();
+      const framebuffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, rings, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, extra, 0);
+      return { rings, extra, framebuffer };
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const view = { width: 1, height: 1, ratio: 1, columns: 1 };
+    const cells = { x: 0, y: 0, w: 1, h: 1, key: '' };
+    const pointer = { x: 0.5, y: 0.5, inside: false };
+    const mouse = { x: 0.5, y: 0.5 };
+    const clicks = new Float32Array(MAX_CLICKS * 4);
+    let clickIndex = 0;
+    let clock = 0;
+    let hover = 0;
+    let current = 0;
+    let fresh = true;
+    const seedOffset = settingsRef.current.variation;
+    const initialOffset = typeof seedOffset === 'number' ? seedOffset * 10 : Math.random() * 100;
+    let iTime = initialOffset * settingsRef.current.timeScale;
+    let introClock = settingsRef.current.pageLoadAnimation && !reduce ? 0 : 1;
+    let raf = 0;
+    let last = 0;
+    let visible = true;
+    let quiet = 0;
+
+    const layoutCells = s => {
+      const reach = 1 + Math.max(0, s.curvature) * 2;
+      const uvMin = 0.5 - 0.5 * reach;
+      const uvMax = 0.5 + 0.5 * reach;
+      const margin = 0.06 * Math.max(1, Math.abs(s.glitchAmount)) * Math.max(1, Math.abs(s.flickerAmount)) + 0.2;
+      const gridX = s.gridX * view.columns;
+      const x0 = Math.floor((uvMin * s.scale - margin) * gridX) - 2;
+      const x1 = Math.floor((uvMax * s.scale + margin) * gridX) + 2;
+      const y0 = Math.floor((uvMin * s.scale - margin) * s.gridY) - 2;
+      const y1 = Math.floor((uvMax * s.scale + margin) * s.gridY) + 2;
+      const key = `${x0}:${x1}:${y0}:${y1}`;
+      if (key === cells.key) return;
+      cells.key = key;
+      cells.x = x0;
+      cells.y = y0;
+      cells.w = Math.max(1, Math.min(4096, x1 - x0 + 1));
+      cells.h = Math.max(1, Math.min(4096, y1 - y0 + 1));
+      for (const target of targets) {
+        for (const texture of [target.rings, target.extra]) {
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cells.w, cells.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        }
+      }
+      fresh = true;
+    };
+
+    const stepCells = (s, decay) => {
+      const source = targets[current];
+      const target = targets[1 - current];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      gl.viewport(0, 0, cells.w, cells.h);
+      gl.disable(gl.BLEND);
+      gl.useProgram(cellShader.program);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, source.rings);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, source.extra);
+      gl.uniform1i(cu.uPrev0, 0);
+      gl.uniform1i(cu.uPrev1, 1);
+      gl.uniform1f(cu.iTime, iTime);
+      gl.uniform2f(cu.uGridMul, (s.gridX * view.columns) / 15, s.gridY / 15);
+      gl.uniform1f(cu.uNoiseAmp, s.noiseAmp);
+      gl.uniform1f(cu.uScale, s.scale);
+      gl.uniform2f(cu.uMouse, mouse.x, mouse.y);
+      gl.uniform1f(cu.uMouseStrength, s.mouseStrength);
+      gl.uniform1f(cu.uUseMouse, s.mouseReact ? 1 : 0);
+      gl.uniform1f(cu.uPageLoadProgress, introClock);
+      gl.uniform1f(cu.uUsePageLoadAnimation, s.pageLoadAnimation ? 1 : 0);
+      gl.uniform2i(cu.uOrigin, cells.x, cells.y);
+      gl.uniform1f(cu.uDecay, decay);
+      gl.uniform1f(cu.uFresh, fresh ? 1 : 0);
+      gl.uniform1f(cu.uHover, hover);
+      gl.bindVertexArray(vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      current = 1 - current;
+      fresh = false;
+    };
+
+    const draw = () => {
+      const s = settingsRef.current;
+      const source = targets[current];
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(mainShader.program);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, source.rings);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, source.extra);
+      gl.uniform1i(mu.uRings0, 0);
+      gl.uniform1i(mu.uRings1, 1);
+      gl.uniform1f(mu.iTime, iTime);
+      gl.uniform3f(mu.iResolution, canvas.width, canvas.height, canvas.width / canvas.height);
+      gl.uniform1f(mu.uScale, s.scale);
+      gl.uniform2f(mu.uGridMul, (s.gridX * view.columns) / 15, s.gridY / 15);
+      gl.uniform1f(mu.uDigitSize, s.digitSize);
+      gl.uniform1f(mu.uScanlineIntensity, s.scanlineIntensity);
+      gl.uniform1f(mu.uGlitchAmount, reduce ? 0 : s.glitchAmount);
+      gl.uniform1f(mu.uFlickerAmount, reduce ? 0 : s.flickerAmount);
+      gl.uniform1f(mu.uChromaticAberration, s.chromaticAberration);
+      gl.uniform1f(mu.uDither, s.dither);
+      gl.uniform1f(mu.uCurvature, s.curvature);
+      gl.uniform3fv(mu.uTint, hexToRgb(s.tint));
+      gl.uniform1f(mu.uBrightness, s.brightness);
+      gl.uniform1f(mu.uLightMode, s.lightMode ? 1 : 0);
+      gl.uniform2i(mu.uOrigin, cells.x, cells.y);
+      gl.uniform2i(mu.uCellCount, cells.w, cells.h);
+      gl.uniform1i(mu.uGlyphs, s.glyphs);
+      gl.uniform1f(mu.uGlow, s.glow);
+      gl.uniform1f(mu.uScramble, s.scramble);
+      gl.uniform1f(mu.uMouseGlow, s.mouseGlow);
+      gl.uniform1f(mu.uVignette, s.vignette);
+      gl.uniform4fv(mu.uClicks, clicks);
+      gl.uniform1i(mu.uClickMode, s.clickEffect);
+      gl.uniform1f(mu.uClickSeconds, s.clickSeconds);
+      gl.uniform1f(mu.uClock, clock);
+      gl.bindVertexArray(vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+    };
+
+    const resize = () => {
+      const s = settingsRef.current;
+      view.width = Math.max(1, container.clientWidth);
+      view.height = Math.max(1, container.clientHeight);
+      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      view.columns = Math.min(1, view.width / view.height / 1.5);
+      canvas.width = Math.max(1, Math.round(view.width * view.ratio));
+      canvas.height = Math.max(1, Math.round(view.height * view.ratio));
+      layoutCells(s);
+      stepCells(s, 0);
+      draw();
+      wake();
+    };
+
+    const frame = now => {
+      raf = 0;
+      if (!visible || document.hidden) return;
+      const s = settingsRef.current;
+      const dt = last ? clamp((now - last) / 1000, 0.001, 1 / 20) : 1 / 60;
+      last = now;
+      clock += dt;
+      if (!s.pause && !reduce) iTime += dt * s.timeScale;
+      const targetX = pointer.inside ? pointer.x : 0.5;
+      const targetY = pointer.inside ? pointer.y : 0.5;
+      const follow = 1 - Math.exp(-dt / (pointer.inside ? 0.19988 : 0.6));
+      mouse.x += (targetX - mouse.x) * follow;
+      mouse.y += (targetY - mouse.y) * follow;
+      hover += ((pointer.inside ? 1 : 0) - hover) * (1 - Math.exp(-dt / 0.35));
+      for (let k = 0; k < MAX_CLICKS; k++) {
+        if (clicks[k * 4 + 3] > 0 && clock - clicks[k * 4 + 2] > s.clickSeconds) clicks[k * 4 + 3] = 0;
+      }
+      layoutCells(s);
+      const decay = s.persistence > 0 ? Math.exp(-dt / (0.08 + s.persistence * 1.4)) : 0;
+      stepCells(s, decay);
+      draw();
+      if (introClock < 1) introClock = Math.min(1, introClock + dt / INTRO_SECONDS);
+      let busy = !(s.pause || reduce) || introClock < 1;
+      busy = busy || Math.abs(targetX - mouse.x) + Math.abs(targetY - mouse.y) > 0.0001;
+      busy = busy || Math.abs((pointer.inside ? 1 : 0) - hover) > 0.001;
+      for (let k = 0; k < MAX_CLICKS; k++) busy = busy || clicks[k * 4 + 3] > 0;
+      quiet = busy ? 0 : quiet + dt;
+      if (quiet < 2.5) raf = requestAnimationFrame(frame);
+    };
+
+    function wake() {
+      quiet = 0;
+      if (!raf && visible && !document.hidden) {
+        last = 0;
+        raf = requestAnimationFrame(frame);
+      }
+    }
+
+    const locate = event => {
+      const rect = container.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / Math.max(rect.width, 1);
+      const y = 1 - (event.clientY - rect.top) / Math.max(rect.height, 1);
+      return { x, y, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1 };
+    };
+
+    const onPointerMove = event => {
+      const { x, y, inside } = locate(event);
+      const was = pointer.inside;
+      pointer.inside = inside;
+      if (inside) {
+        pointer.x = x;
+        pointer.y = y;
+      }
+      if (inside || was) wake();
+    };
+
+    const onPointerDown = event => {
+      const s = settingsRef.current;
+      const { x, y, inside } = locate(event);
+      if (!inside || reduce || !s.clickEffect) return;
+      const o = clickIndex * 4;
+      clicks[o] = x;
+      clicks[o + 1] = y;
+      clicks[o + 2] = clock;
+      clicks[o + 3] = 1;
+      clickIndex = (clickIndex + 1) % MAX_CLICKS;
+      wake();
+    };
+
+    const onPointerLeave = () => {
+      pointer.inside = false;
+      wake();
+    };
+
+    const onVisibility = () => wake();
+
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(container);
+    const intersection = new IntersectionObserver(entries => {
+      visible = entries.some(entry => entry.isIntersecting);
+      if (visible) wake();
+    });
+    intersection.observe(container);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onPointerLeave);
+    document.addEventListener('visibilitychange', onVisibility);
+    resize();
+    wakeRef.current = wake;
+
+    return () => {
+      cancelAnimationFrame(raf);
+      wakeRef.current = null;
+      resizeObserver.disconnect();
+      intersection.disconnect();
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
+      document.documentElement.removeEventListener('pointerleave', onPointerLeave);
+      document.removeEventListener('visibilitychange', onVisibility);
+      for (const target of targets) {
+        gl.deleteTexture(target.rings);
+        gl.deleteTexture(target.extra);
+        gl.deleteFramebuffer(target.framebuffer);
+      }
+      gl.deleteVertexArray(vao);
+      gl.deleteProgram(cellShader.program);
+      gl.deleteProgram(mainShader.program);
+      if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
+    };
+  })();
+  return {
+    ok: !!wakeRef.current,
+    destroy: () => destroy && destroy(),
+    set(patch) { Object.assign(settingsRef.current, patch); wakeRef.current?.(); },
+    wake: () => wakeRef.current?.()
+  };
+}
+window.FaultyTerminal = FaultyTerminal;
+})();
+
+</script>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hasGsap = typeof gsap !== 'undefined';
+  if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin);
+  let paused = false;
+
+  /* ------------------------------------------------ nav state */
+  const nav = $('#nav');
+  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 30), { passive: true });
+
+  /* ------------------------------------------------ SpecularButton highlight follows the cursor */
+  $$('.btn-primary').forEach((b) => b.addEventListener('pointermove', (e) => {
+    const r = b.getBoundingClientRect();
+    b.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    b.style.setProperty('--my', `${e.clientY - r.top}px`);
+  }));
+
+  /* ------------------------------------------------ hero: FaultyTerminal (React Bits) */
+  const ftHost = $('#ft');
+  let ft = null;
+  try {
+    ft = window.FaultyTerminal(ftHost, {
+      scale: 1.6, gridMul: [2, 1], digitSize: 1.25, timeScale: 0.4, glyphs: 'characters',
+      tint: '#d4ff3a', brightness: 0.55, glow: 0.7, scanlineIntensity: 0.35, curvature: 0.12,
+      mouseStrength: 0.35, mouseGlow: 0.8, persistence: 0.6, vignette: 0.45, clickEffect: 'glitch', noiseAmp: 1,
+    });
+  } catch (e) { ft = null; }
+  if (!ft || !ft.ok) { ftHost.classList.add('fallback'); ftHost.querySelector('canvas')?.remove(); }
+
+  /* ------------------------------------------------ hero entrance (once on load, ~1.1s) */
+  if (hasGsap && !reduce) {
+    document.fonts.ready.then(() => {
+      const split = SplitText.create('#hero-title', { type: 'lines', mask: 'lines', linesClass: 'sl' });
+      const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
+      tl.from(split.lines, { yPercent: 110, duration: 0.7, stagger: 0.08 })
+        .from('.hero [data-follow]', { y: 12, autoAlpha: 0, duration: 0.52, stagger: 0.06 }, 0.28)
+        .from('#ft', { scale: 1.05, duration: 1.1 }, 0)
+        .to('#kick', { duration: 0.9, scrambleText: { text: '{original}', chars: '01Δ<>/_', speed: 0.6 } }, 0.4);
+    });
+  }
+
+  /* ------------------------------------------------ workspace layout (mirrors public/assets/workspace.js) */
+  const ws = $('#ws');
+  const vis = { term: true, browser: true, files: true };
+  let max = null;
+  const applyLayout = () => {
+    ws.classList.toggle('no-browser', !vis.browser);
+    ws.classList.toggle('no-files', !vis.files);
+    ws.classList.toggle('max-term', max === 'term');
+    $$('.ws-toggles [data-pane]').forEach((b) => b.setAttribute('aria-pressed', String(vis[b.dataset.pane])));
+    $$('[data-max]').forEach((b) => b.setAttribute('aria-pressed', String(max === b.dataset.max)));
+  };
+  const setVis = (p, on) => {
+    if (!on && Object.entries(vis).filter(([k, v]) => v && k !== p).length === 0) return; // keep one pane
+    vis[p] = on; if (!on && max === p) max = null; applyLayout();
+  };
+  $$('.ws-toggles [data-pane]').forEach((b) => b.addEventListener('click', () => setVis(b.dataset.pane, !vis[b.dataset.pane])));
+  $$('[data-hide]').forEach((b) => b.addEventListener('click', () => setVis(b.dataset.hide, false)));
+  $$('[data-max]').forEach((b) => b.addEventListener('click', () => { max = max === b.dataset.max ? null : b.dataset.max; applyLayout(); }));
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const divider = (h, onDrag, onKey) => {
+    h.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); h.setPointerCapture(e.pointerId); ws.classList.add('dragging'); h.classList.add('active');
+      const move = (ev) => onDrag(ev);
+      const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); ws.classList.remove('dragging'); h.classList.remove('active'); };
+      h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+    h.addEventListener('keydown', (e) => { if (onKey(e.key, e.shiftKey ? 8 : 2)) e.preventDefault(); });
+  };
+  let filesPct = 36, bhPct = 44;
+  const body = $('.ws-body'), mid = $('.ws-mid');
+  const setF = (v) => { filesPct = clamp(v, 22, 60); ws.style.setProperty('--files-w', `${filesPct}%`); };
+  const setB = (v) => { bhPct = clamp(v, 18, 72); ws.style.setProperty('--bh', `${bhPct}%`); };
+  divider($('#split-files'), (e) => { const r = body.getBoundingClientRect(); setF(((r.right - e.clientX) / r.width) * 100); },
+    (k, s) => (k === 'ArrowLeft' ? (setF(filesPct + s), true) : k === 'ArrowRight' ? (setF(filesPct - s), true) : false));
+  divider($('#split-tb'), (e) => { const r = mid.getBoundingClientRect(); setB(((r.bottom - e.clientY) / r.height) * 100); },
+    (k, s) => (k === 'ArrowUp' ? (setB(bhPct + s), true) : k === 'ArrowDown' ? (setB(bhPct - s), true) : false));
+  $('#split-files').addEventListener('dblclick', () => setF(36));
+  $('#split-tb').addEventListener('dblclick', () => setB(44));
+
+  /* ------------------------------------------------ the live task (simulation of a real Delta run) */
+  const tB = $('#t-broker'), tA = $('#t-agents'), editor = $('#editor');
+  const PAGE = [
+    '<span class="k">import</span> { <span class="t">Row</span> } <span class="k">from</span> <span class="s">\'../ui/Row\'</span>;',
+    '',
+    '<span class="k">export function</span> <span class="f">SettingsPage</span>() {',
+    '  <span class="k">return</span> (',
+    '    &lt;<span class="t">Card</span>&gt;',
+    '      &lt;<span class="t">Row</span> label=<span class="s">"Currency"</span> /&gt;',
+    '      &lt;<span class="t">Row</span> label=<span class="s">"Weekly summary"</span> /&gt;',
+    '      &lt;<span class="t">Row</span> label=<span class="s">"Language"</span> /&gt;',
+    '    &lt;/<span class="t">Card</span>&gt;',
+    '  );',
+    '}',
+  ];
+  const TOGGLE = [
+    '<span class="k">import</span> { <span class="f">useTheme</span> } <span class="k">from</span> <span class="s">\'../theme\'</span>;',
+    '',
+    '<span class="k">export function</span> <span class="f">DarkModeToggle</span>() {',
+    '  <span class="k">const</span> { mode, setMode } = <span class="f">useTheme</span>();',
+    '  <span class="k">const</span> on = mode === <span class="s">\'dark\'</span>;',
+    '  <span class="k">return</span> (',
+    '    &lt;<span class="t">Switch</span> label=<span class="s">"Dark mode"</span> checked={on}',
+    '      onChange={() =&gt; <span class="f">setMode</span>(on ? <span class="s">\'light\'</span> : <span class="s">\'dark\'</span>)} /&gt;',
+    '  );',
+    '}',
+  ];
+  const showFile = (lines, addFrom = 99) => { editor.innerHTML = lines.map((l, i) => `<span class="ln${i >= addFrom ? ' add' : ''}">${l || ' '}</span>`).join(''); };
+  const PORTS = [3000, 3001, 4173, 4200, 5173, 5174, 8000, 8080, 8888, 9000];
+
+  let runId = 0;
+  const sleep = (ms, id) => new Promise((res, rej) => {
+    const t0 = performance.now();
+    const tick = () => {
+      if (id !== runId) return rej(new Error('stale'));
+      if (paused) return requestAnimationFrame(tick);
+      if (performance.now() - t0 >= ms) return res();
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  const line = (el, html) => { const s = document.createElement('span'); s.className = 'l'; s.innerHTML = html; el.append(s); while (el.children.length > 40) el.firstChild.remove(); return s; };
+  const typeInto = async (span, text, id, cps = 38) => { for (let i = 1; i <= text.length; i++) { span.textContent = text.slice(0, i); await sleep(1000 / cps, id); } };
+  const tab = (agent, state) => { const t = $(`.ptab[data-agent="${agent}"]`); t.classList.toggle('busy', state === 'busy'); };
+  const toast = async (text, id, ms = 2200) => { $('#toast-t').textContent = text; $('#toast').classList.add('show'); await sleep(ms, id); $('#toast').classList.remove('show'); };
+  const tree = (id, on) => $$('#tree > div').forEach((d) => d.classList.toggle('sel', d.id === id && on));
+
+  function resetRun() {
+    tB.innerHTML = ''; tA.innerHTML = '';
+    line(tB, '<span class="c-dim">~/code/pocket-app</span> <span class="c-lime">main</span>');
+    line(tB, '<span class="c-lime">›</span> <span class="caret"></span>');
+    line(tA, '<span class="c-dim">waiting for the broker…</span>');
+    $('#t-count').textContent = 'idle'; $('#branch').textContent = 'main';
+    $$('.ptab[data-agent]').forEach((t) => t.classList.remove('busy'));
+    $('#tr-toggle').classList.add('hidden'); $('#tr-css .badge').textContent = ''; $('#tr-css .badge').className = 'badge';
+    $('#fl-tab').textContent = 'Page.tsx'; tree('tr-page', true); showFile(PAGE);
+    $('#br-tab').textContent = 'New tab'; $('#br-addr').textContent = 'Enter an address, or find your dev server'; $('#br-url').classList.remove('live');
+    $('#br-empty').style.opacity = 1; $('#br-ports').innerHTML = PORTS.map((p) => `<span>${p}</span>`).join('');
+    const app = $('#app'); app.style.opacity = 0; app.classList.remove('dark', 'has-toggle'); $('#sw-dark').classList.remove('on');
+    $('#toast').classList.remove('show'); $('#cursor').style.opacity = 0;
+  }
+
+  function finalState() { // what the run ends with (reduced motion shows this at once)
+    resetRun();
+    tB.innerHTML = '';
+    line(tB, '<span class="c-lime">›</span> add a dark mode toggle to settings');
+    line(tB, '<span class="c-lime">◆</span> plan · 3 steps'); line(tB, '<span class="c-dim">  1</span> <span class="c-claude">claude</span>  build DarkModeToggle.tsx');
+    line(tB, '<span class="c-dim">  2</span> <span class="c-codex">codex</span>   theme colours in app.css'); line(tB, '<span class="c-dim">  3</span> <span class="c-gemini">gemini</span>  review both diffs');
+    line(tB, '<span class="c-good">✓ merged</span> <span class="c-dim">→</span> delta/dark-mode');
+    tA.innerHTML = ''; line(tA, '<span class="c-gemini">gemini</span> <span class="c-good">approved · 0 issues</span>');
+    $('#branch').textContent = 'delta/dark-mode';
+    $('#tr-toggle').classList.remove('hidden'); tree('tr-toggle', true); $('#fl-tab').textContent = 'DarkModeToggle.tsx'; showFile(TOGGLE, 0);
+    $('#br-empty').style.opacity = 0; $('#br-tab').textContent = 'localhost:5173'; $('#br-addr').textContent = 'http://localhost:5173/settings'; $('#br-url').classList.add('live');
+    const app = $('#app'); app.style.opacity = 1; app.classList.add('has-toggle', 'dark'); $('#sw-dark').classList.add('on');
+  }
+
+  async function run() {
+    const id = ++runId;
+    resetRun();
+    try {
+      await sleep(500, id);
+      // 1. the prompt
+      tB.lastChild.remove();
+      const p = line(tB, '<span class="c-lime">›</span> <span class="ty"></span>');
+      await typeInto(p.querySelector('.ty'), 'add a dark mode toggle to settings', id);
+      await sleep(300, id);
+      line(tB, '<span class="c-lime">◆</span> <span class="c-dim">broker · planning…</span>');
+      // browser: the broker finds the dev server
+      $('#br-detect').classList.add('pressed'); await sleep(160, id); $('#br-detect').classList.remove('pressed');
+      const ports = $$('#br-ports span');
+      for (const [i, s] of ports.entries()) { s.classList.add(PORTS[i] === 5173 ? 'hit' : 'miss'); await sleep(45, id); }
+      await sleep(250, id);
+      line(tB, '<span class="c-lime">◆</span> plan · 3 steps');
+      line(tB, '<span class="c-dim">  1</span> <span class="c-claude">claude</span>  build DarkModeToggle.tsx');
+      await sleep(140, id); line(tB, '<span class="c-dim">  2</span> <span class="c-codex">codex</span>   theme colours in app.css');
+      await sleep(140, id); line(tB, '<span class="c-dim">  3</span> <span class="c-gemini">gemini</span>  review both diffs');
+      $('#br-empty').style.opacity = 0; $('#br-tab').textContent = 'localhost:5173'; $('#br-addr').textContent = 'http://localhost:5173/settings'; $('#br-url').classList.add('live');
+      if (hasGsap) gsap.fromTo('#br-load', { scaleX: 0, autoAlpha: 1 }, { scaleX: 1, duration: 0.6, ease: 'power2.out', onComplete: () => gsap.to('#br-load', { autoAlpha: 0, duration: 0.2 }) });
+      $('#app').style.opacity = 1;
+      await sleep(400, id);
+      // 2. agents start
+      line(tB, '<span class="c-lime">◆</span> branch <span class="c-ink">delta/dark-mode</span> · 2 agents working'); $('#branch').textContent = 'delta/dark-mode';
+      tA.innerHTML = ''; $('#t-count').textContent = '2 running';
+      tab('claude', 'busy'); tab('codex', 'busy');
+      line(tA, '<span class="c-claude">claude</span> reading src/settings/Page.tsx'); await sleep(380, id);
+      line(tA, '<span class="c-codex">codex </span> reading src/app.css'); await sleep(380, id);
+      line(tA, '<span class="c-claude">claude</span> writing src/ui/DarkModeToggle.tsx');
+      // files: new file appears and fills in
+      $('#tr-toggle').classList.remove('hidden'); tree('tr-toggle', true); $('#fl-tab').textContent = 'DarkModeToggle.tsx';
+      editor.innerHTML = '';
+      for (const [i, l] of TOGGLE.entries()) { const s = document.createElement('span'); s.className = 'ln add in'; s.innerHTML = l || ' '; editor.append(s); await sleep(110, id); if (i === 4) line(tA, '<span class="c-codex">codex </span> editing src/app.css <span class="c-good">+9</span> <span class="c-bad">−2</span>'); }
+      $('#tr-css .badge').textContent = 'M'; $('#tr-css .badge').className = 'badge m';
+      line(tA, '<span class="c-claude">claude</span> src/settings/Page.tsx <span class="c-good">+2</span>');
+      toast('DarkModeToggle.tsx changed on disk · reloaded', id, 1800);
+      // browser: hot reload shows the new row
+      await sleep(500, id);
+      if (hasGsap) gsap.fromTo('#br-load', { scaleX: 0, autoAlpha: 1 }, { scaleX: 1, duration: 0.45, ease: 'power2.out', onComplete: () => gsap.to('#br-load', { autoAlpha: 0, duration: 0.2 }) });
+      $('#app').classList.add('has-toggle'); $('#row-dark').classList.remove('flash'); void $('#row-dark').offsetWidth; $('#row-dark').classList.add('flash');
+      line(tA, '<span class="c-codex">codex </span> npm test <span class="c-good">18 passed</span>');
+      tab('claude'); tab('codex');
+      await sleep(500, id);
+      // 3. review
+      tab('gemini', 'busy'); $('#t-count').textContent = '1 running';
+      line(tA, '<span class="c-gemini">gemini</span> reviewing 2 diffs…'); await sleep(900, id);
+      line(tA, '<span class="c-gemini">gemini</span> <span class="c-good">approved · 0 issues</span>'); tab('gemini');
+      $('#t-count').textContent = 'done';
+      // the cursor tries the new toggle in the browser pane
+      const cur = $('#cursor'), sw = $('#sw-dark'), host = $('.br-body');
+      if (hasGsap && vis.browser) {
+        const hr = host.getBoundingClientRect(), r = sw.getBoundingClientRect();
+        const tx = r.left - hr.left + r.width / 2, ty = r.top - hr.top + r.height / 2;
+        gsap.set(cur, { x: hr.width * 0.85, y: hr.height * 0.9, opacity: 1 });
+        await new Promise((res) => gsap.to(cur, { x: tx, y: ty, duration: 0.8, ease: 'power3.inOut', onComplete: res }));
+        await sleep(120, id);
+        gsap.fromTo(cur, { scale: 1 }, { scale: 0.85, duration: 0.09, yoyo: true, repeat: 1 });
+      }
+      sw.classList.add('on'); $('#app').classList.add('dark');
+      await sleep(500, id);
+      line(tB, '<span class="c-good">✓ merged</span> <span class="c-dim">→</span> delta/dark-mode · 3 files');
+      line(tB, '<span class="c-lime">›</span> <span class="caret"></span>');
+      await sleep(900, id); cur.style.opacity = 0;
+    } catch (e) { /* a newer run took over */ }
+  }
+  $('#replay').addEventListener('click', run);
+  // pressing Detect yourself replays the whole task
+  $('#br-detect').addEventListener('click', () => run());
+
+  /* ------------------------------------------------ the dealt moment: the panes dock on scroll */
+  resetRun();
+  let started = false;
+  const startOnce = () => { if (!started) { started = true; reduce ? finalState() : run(); } };
+  const mm = hasGsap ? gsap.matchMedia() : null;
+  if (mm) {
+    mm.add('(min-width: 861px) and (prefers-reduced-motion: no-preference)', () => {
+      const tl = gsap.timeline({ defaults: { ease: 'none' },
+        scrollTrigger: { trigger: '#workspace', start: 'top top', end: '+=120%', pin: true, scrub: 0.8, onLeave: startOnce,
+          onUpdate: (st) => { if (st.progress > 0.92) startOnce(); } } });
+      tl.from('.ws-chrome, .ws-top', { autoAlpha: 0, duration: 0.25 }, 0.55)
+        .from('.p-term', { xPercent: -14, yPercent: 10, scale: 0.86, duration: 0.8, ease: 'power2.out' }, 0)
+        .from('.p-browser', { xPercent: -8, yPercent: 46, scale: 0.86, duration: 0.8, ease: 'power2.out' }, 0)
+        .from('.p-files', { xPercent: 22, yPercent: -6, scale: 0.86, duration: 0.8, ease: 'power2.out' }, 0)
+        .from('.split', { autoAlpha: 0, duration: 0.2 }, 0.7)
+        .fromTo('.pane-tag', { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.25, stagger: 0.04 }, 0.55);
+      return () => {};
+    });
+    mm.add('(max-width: 860px), (prefers-reduced-motion: reduce)', () => {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { startOnce(); io.disconnect(); } }, { threshold: 0.25 });
+      io.observe($('#ws'));
+      return () => io.disconnect();
+    });
+  } else { finalState(); }
+
+  /* ------------------------------------------------ squad diagram: hub, branches, pulses */
+  const AG = [['claude', 'Claude Code', 'var(--a-claude)'], ['codex', 'Codex', 'var(--a-codex)'], ['gemini', 'Gemini', 'var(--a-gemini)'], ['kimi', 'Kimi', 'var(--a-kimi)'], ['chatgpt', 'ChatGPT', 'var(--a-gpt)']];
+  const NS = 'http://www.w3.org/2000/svg';
+  const mkS = (tag, at) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); return n; };
+  AG.forEach(([id, name, col], i) => {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / AG.length, R = 218;
+    const x = 310 + R * Math.cos(a), y = 310 + R * Math.sin(a);
+    const d = `M310 310 L${x.toFixed(1)} ${y.toFixed(1)}`;
+    $('#wires').append(mkS('path', { d, class: 'wire', id: `w-${id}` }));
+    const dot = mkS('circle', { r: 4, fill: col });
+    const am = mkS('animateMotion', { dur: `${2.6 + i * 0.25}s`, repeatCount: 'indefinite', path: i % 2 ? `M${x.toFixed(1)} ${y.toFixed(1)} L310 310` : d, begin: `${i * 0.4}s` });
+    dot.append(am); $('#pulses').append(dot);
+    const g = mkS('g', { class: 'node', transform: `translate(${(x - 74).toFixed(1)} ${(y - 26).toFixed(1)})` });
+    g.append(mkS('rect', { width: 148, height: 52, rx: 14 }));
+    g.append(mkS('circle', { cx: 20, cy: 26, r: 5, fill: col }));
+    const t = mkS('text', { x: 34, y: 23 }); t.textContent = name; g.append(t);
+    const t2 = mkS('text', { x: 34, y: 39, class: 'tag' }); t2.textContent = id === 'chatgpt' ? 'chatgpt' : id; g.append(t2);
+    $('#nodes').append(g);
+  });
+
+  /* ------------------------------------------------ SpotlightCard (React Bits): light + edge follow the pointer, reach nearby */
+  const cards = $$('.card');
+  const state = cards.map(() => ({ x: 0, y: 0, p: 0, tp: 0 }));
+  let px = -9999, py = -9999, raf = 0;
+  const step = () => {
+    raf = 0; let busy = false;
+    cards.forEach((c, i) => {
+      const r = c.getBoundingClientRect(), s = state[i];
+      const dx = Math.max(r.left - px, 0, px - r.right), dy = Math.max(r.top - py, 0, py - r.bottom);
+      const dist = Math.hypot(dx, dy);
+      s.tp = dist === 0 ? 1 : Math.max(0, 1 - dist / 80);
+      const tx = px - r.left, ty = py - r.top;
+      s.x += (tx - s.x) * 0.3; s.y += (ty - s.y) * 0.3; s.p += (s.tp - s.p) * 0.2;
+      if (Math.abs(s.tp - s.p) > 0.002 || Math.abs(tx - s.x) > 0.5) busy = true;
+      c.style.setProperty('--sx', `${s.x.toFixed(1)}px`); c.style.setProperty('--sy', `${s.y.toFixed(1)}px`); c.style.setProperty('--sp', s.p.toFixed(3));
+    });
+    if (busy) raf = requestAnimationFrame(step);
+  };
+  addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
+  // card loops restart on hover
+  cards.forEach((c) => c.addEventListener('pointerenter', () => {
+    c.querySelectorAll('.portlist span, .ln.hot, .pill, .dlg, .keep, .lay').forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+  }));
+  $('#portlist').innerHTML = PORTS.map((p, i) => `<span style="--i:${i}"${p === 5173 ? ' class="hit"' : ''}>${p}</span>`).join('');
+
+  // Count Up (React Bits): the one count on the page
+  const countEl = $('#count');
+  if (!reduce) {
+    countEl.textContent = '0';
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return; io.disconnect();
+      const o = { v: 0 };
+      if (hasGsap) gsap.to(o, { v: 10, duration: 1.2, ease: 'power3.out', onUpdate: () => { countEl.textContent = Math.round(o.v); } });
+      else countEl.textContent = '10';
+    }, { threshold: 0.6 });
+    io.observe(countEl);
+  }
+
+  /* ------------------------------------------------ DecryptedText (React Bits): scramble on view and on hover */
+  const enc = $('#enc'), encText = enc.textContent;
+  const CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!@#$%^&*()_+';
+  const decrypt = () => {
+    if (reduce) return;
+    let it = 0; const max = 10; const order = [...encText].map((_, i) => i);
+    const revealed = new Set();
+    const t = setInterval(() => {
+      if (paused) return;
+      if (revealed.size < order.length) revealed.add(order[revealed.size]);
+      enc.textContent = [...encText].map((c, i) => (revealed.has(i) || c === ' ' ? c : CH[Math.floor(Math.random() * CH.length)])).join('');
+      if (revealed.size >= order.length || ++it > max + encText.length) { clearInterval(t); enc.textContent = encText; }
+    }, 50);
+  };
+  enc.setAttribute('aria-label', encText);
+  new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { decrypt(); o.disconnect(); } }, { threshold: 0.8 }).observe(enc);
+  $('#close-title').addEventListener('pointerenter', decrypt);
+
+  /* ------------------------------------------------ pause motion (anything moving past 5 s) */
+  const pauseBtn = $('#pause');
+  const setPaused = (v) => {
+    paused = v;
+    document.documentElement.classList.toggle('paused', v);
+    pauseBtn.setAttribute('aria-pressed', String(v));
+    pauseBtn.querySelector('.pause-label').textContent = v ? 'Play motion' : 'Pause motion';
+    pauseBtn.querySelectorAll('.pi').forEach((n) => (n.style.display = v ? 'none' : ''));
+    pauseBtn.querySelector('.pl').style.display = v ? '' : 'none';
+    ft?.set?.({ pause: v });
+    const svg = $('#hub'); v ? svg.pauseAnimations() : svg.unpauseAnimations();
+  };
+  pauseBtn.addEventListener('click', () => setPaused(!paused));
+  if (reduce) { $('#hub').pauseAnimations(); }
+
+  /* ------------------------------------------------ command menu (⌘K) */
+  const cmdk = $('#cmdk'), cin = $('#cmdk-in'), list = $('#cmdk-list');
+  const go = (sel) => { const el = $(sel); if (!el) return; const y = el.getBoundingClientRect().top + scrollY; window.scrollTo({ top: sel === '#workspace' && ScrollTrigger.getAll()[0] ? ScrollTrigger.getAll()[0].end : y, behavior: reduce ? 'auto' : 'smooth' }); };
+  const glitch = () => { const c = ftHost.querySelector('canvas'); if (!c) return; const r = ftHost.getBoundingClientRect(); for (let i = 0; i < 3; i++) setTimeout(() => window.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.left + r.width * Math.random(), clientY: r.top + r.height * (0.2 + Math.random() * 0.6) })), i * 140); };
+  const CMDS = [
+    ['Run the demo task', 'R', () => { go('#workspace'); setTimeout(run, 500); }],
+    ['Toggle the browser pane', 'B', () => setVis('browser', !vis.browser)],
+    ['Toggle the files pane', 'F', () => setVis('files', !vis.files)],
+    ['Maximise the terminal', 'M', () => { max = max === 'term' ? null : 'term'; applyLayout(); }],
+    ['Glitch the screen', 'G', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(glitch, 400); }],
+    ['Pause or play motion', 'P', () => setPaused(!paused)],
+    ['Jump to the squad', 'S', () => go('#squad')],
+    ['Launch Delta', '↵', () => { location.href = '/login'; }],
+  ];
+  let sel = 0, shown = CMDS, lastFocus = null;
+  const render = () => {
+    const q = cin.value.trim().toLowerCase();
+    shown = CMDS.filter(([n]) => n.toLowerCase().includes(q));
+    sel = Math.min(sel, Math.max(0, shown.length - 1));
+    list.innerHTML = '';
+    shown.forEach(([n, k, fn], i) => {
+      const li = document.createElement('li'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === sel)); li.id = `cmd-${i}`;
+      li.innerHTML = `<i></i><span>${n}</span><span class="kbd">↵</span>`;
+      li.addEventListener('click', () => { close(); fn(); });
+      li.addEventListener('pointermove', () => { if (sel !== i) { sel = i; render(); } });
+      list.append(li);
+    });
+    if (!shown.length) list.innerHTML = '<li aria-disabled="true">No command matches</li>';
+    cin.setAttribute('aria-activedescendant', shown.length ? `cmd-${sel}` : '');
+  };
+  const open = () => { lastFocus = document.activeElement; cmdk.classList.add('open'); cin.value = ''; sel = 0; render(); setTimeout(() => cin.focus(), 20); };
+  const close = () => { cmdk.classList.remove('open'); lastFocus?.focus?.(); };
+  $('#cmdk-open').addEventListener('click', open);
+  cmdk.addEventListener('click', (e) => { if (e.target === cmdk) close(); });
+  cin.addEventListener('input', () => { sel = 0; render(); });
+  cin.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { sel = (sel + 1) % Math.max(1, shown.length); render(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = (sel - 1 + shown.length) % Math.max(1, shown.length); render(); e.preventDefault(); }
+    else if (e.key === 'Enter' && shown[sel]) { const fn = shown[sel][2]; close(); fn(); }
+    else if (e.key === 'Escape') close();
+    else if (e.key === 'Tab') e.preventDefault();
+  });
+  addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cmdk.classList.contains('open') ? close() : open(); }
+  });
+
+  applyLayout();
+})();
+</script>
+</body>
+</html>

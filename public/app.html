@@ -4,23 +4,56 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Delta</title>
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="/assets/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/delta.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Delta">
   <link rel="stylesheet" href="/assets/style.css">
   <link rel="stylesheet" href="/vendor/xterm/css/xterm.css">
 </head>
 <body>
+  <header class="topbar">
+    <div class="tb-left">
+      <span class="tb-brand"><svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6 15.7M13 7.3l5 8.4M7.5 18h9"/></svg><span class="brand-name">Delta</span></span>
+      <button id="side-close" class="icon-btn side-toggle" type="button" title="Show or hide the sidebar (Ctrl/Cmd+B)" aria-label="Show or hide the sidebar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+    </div>
+    <div class="space-switch tb-switch" role="tablist" aria-label="Mode">
+      <button id="space-tasks" type="button" role="tab" aria-current="page" title="Chat: give the team a task"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span></button>
+      <button id="open-terms" type="button" role="tab" title="Cowork: work with agents in live terminals"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 10 3 2-3 2M12.5 15H17"/></svg><span>Cowork</span></button>
+    </div>
+    <div class="tb-right">
+            <nav class="tools" aria-label="Side panels">
+        <button type="button" class="tool" data-tab="terminals" title="Terminals: what each agent is running" aria-label="Terminals" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4"/><path d="M12 17h7"/></svg></button>
+        <button type="button" class="tool" data-tab="changes" title="Changes: what the agents changed" aria-label="Changes" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 8v6M9 11h6M9 16.5h6"/></svg></button>
+        <button type="button" class="tool" data-tab="files" title="Files: browse the project folder" aria-label="Files" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+        <button type="button" class="tool" data-tab="team" title="Team: what the broker knows about its agents" aria-label="Team knowledge" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg></button>
+        <button type="button" class="tool" data-tab="git" title="Git: branch, commit and push" aria-label="Git" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8.2v7.6M18 11.2c0 4-6 3-11 5.2"/></svg></button>
+        <button type="button" class="tool" data-tab="shell" title="Shell: run commands and tests" aria-label="Shell" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 10 3 2-3 2M12 15h4"/></svg></button>
+        <button type="button" class="tool" data-tab="preview" title="Preview: open your running app" aria-label="Preview" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+        <button type="button" class="tool" data-tab="project" title="Project: instructions" aria-label="Project" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 17h5"/></svg></button>
+      </nav>
+      <div class="tb-cowork" aria-label="Cowork controls">
+        <button id="tp-team" type="button" class="ws-text" title="Open an agent terminal">Agents…</button>
+        <div class="tp-seg" id="tp-layout" role="group" aria-label="Terminal layout">
+                  <button type="button" data-l="tabs" title="One terminal at a time (tabs)" aria-label="Tabs"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="3.75" width="12.5" height="8.5" rx="2"/></svg></button>
+                  <button type="button" data-l="auto" title="Auto grid" aria-label="Auto grid"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="1.75" width="12.5" height="12.5" rx="2.5"/><path d="M8 1.75v12.5M1.75 8h12.5"/></svg></button>
+                  <button type="button" data-l="cols" title="Side by side" aria-label="Side by side"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M8 2.75v10.5"/></svg></button>
+                  <button type="button" data-l="rows" title="Stacked" aria-label="Stacked"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M1.75 8h12.5"/></svg></button>
+                </div>
+        <div class="ws-toggles" role="group" aria-label="Panes">
+                  <button type="button" class="ws-icon" data-pane="browser" aria-pressed="false" title="Show or hide the browser" aria-label="Browser"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+                  <button type="button" class="ws-icon" data-pane="files" aria-pressed="false" title="Show or hide the files" aria-label="Files"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+                </div>
+        <button type="button" class="ws-icon" data-max="term" title="Maximize this pane" aria-label="Maximize terminal pane"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+      </div>
+    </div>
+  </header>
   <div class="layout">
     <aside class="sidebar">
-      <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6 15.7M13 7.3l5 8.4M7.5 18h9"/></svg>
-        <span class="brand-name">Delta</span>
-        <button id="side-close" class="icon-btn side-toggle" type="button" title="Close sidebar (Ctrl/Cmd+B)" aria-label="Close sidebar">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
-        </button>
-      </div>
-      <div class="space-switch" role="tablist" aria-label="Workspace">
-        <button id="space-tasks" type="button" role="tab" aria-current="page" title="Tasks" aria-label="Tasks"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
-        <button id="open-terms" type="button" role="tab" title="Terminals" aria-label="Terminals"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 10 3 2-3 2M12.5 15H17"/></svg></button>
-      </div>
       <div id="side-tasks" class="side-space">
       <button id="new-run" class="new-run">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -40,26 +73,12 @@
         <button id="schedules-btn" class="link tasks-only" type="button" title="Recurring tasks">⏱ Schedules</button>
         <button id="notify-btn" class="link" type="button" title="Notify me when a task finishes or needs me">🔔 Notifications</button>
         <button id="archived-btn" class="link tasks-only" type="button" hidden>Show archived</button>
+        <button id="settings-btn" class="link" type="button" title="Settings: your Cowork team">⚙︎ Settings</button>
         <button id="logout" class="link">Sign out</button>
       </div>
     </aside>
 
-    <nav class="rail" id="rail" aria-label="Collapsed sidebar">
-      <button id="rail-open" type="button" title="Pin sidebar open (Ctrl/Cmd+B)" aria-label="Open sidebar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
-      <button id="rail-new" type="button" title="New task" aria-label="New task"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    </nav>
-
     <div class="content">
-      <nav class="tools" aria-label="Side panels">
-        <button type="button" class="tool" data-tab="terminals" title="Terminals: what each agent is running" aria-label="Terminals" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4"/><path d="M12 17h7"/></svg></button>
-        <button type="button" class="tool" data-tab="changes" title="Changes: what the agents changed" aria-label="Changes" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 8v6M9 11h6M9 16.5h6"/></svg></button>
-        <button type="button" class="tool" data-tab="files" title="Files: browse the project folder" aria-label="Files" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
-        <button type="button" class="tool" data-tab="team" title="Team: what the broker knows about its agents" aria-label="Team knowledge" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg></button>
-        <button type="button" class="tool" data-tab="git" title="Git: branch, commit and push" aria-label="Git" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8.2v7.6M18 11.2c0 4-6 3-11 5.2"/></svg></button>
-        <button type="button" class="tool" data-tab="shell" title="Shell: run commands and tests" aria-label="Shell" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 10 3 2-3 2M12 15h4"/></svg></button>
-        <button type="button" class="tool" data-tab="preview" title="Preview: open your running app" aria-label="Preview" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
-        <button type="button" class="tool" data-tab="project" title="Project: instructions" aria-label="Project" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 17h5"/></svg></button>
-      </nav>
       <div class="body">
     <main class="main" id="main">
       <!-- Home: start a new thread -->
@@ -119,7 +138,6 @@
           <h2 id="thread-title"></h2>
           <span id="thread-folder" class="thread-folder"></span>
           <span id="thread-badge" class="thread-badge" hidden></span>
-          <button id="thread-export" class="mini" type="button" title="Download this conversation as Markdown">Export</button>
         </header>
 
         <div id="turns" class="turns"></div>
@@ -157,64 +175,54 @@
       <!-- Terminal workspace: real terminals in a project folder -->
       <section id="terms-view" class="terms-view" hidden aria-label="Terminal workspace">
         <p id="tp-banner" class="tp-banner" hidden></p>
-        <div id="tp-stage" class="tp-stage"></div>
-        <div class="tp-bar">
-          <div class="tp-menu">
-            <button id="tp-new" class="primary" type="button" aria-haspopup="true" aria-expanded="false">+ New terminal ▾</button>
-            <div id="tp-new-menu" class="popover tp-pop" hidden></div>
+        <div id="ws" class="ws">
+          <div id="ws-mid" class="ws-mid">
+            <section id="pane-term" class="ws-pane" aria-label="Terminal">
+              <!-- terminals.js builds one .tp-group per project here: one normally, two when a project is dropped on a side -->
+              <div id="tp-groups" class="tp-groups"></div>
+            </section>
+            <div id="split-tb" class="ws-split" role="separator" tabindex="0" aria-label="Resize terminal and browser" title="Drag to resize · double-click to reset"></div>
+            <section id="pane-browser" class="ws-pane" aria-label="Browser">
+              <header class="ws-head">
+                <div id="br-tabs" class="ws-tabs" role="tablist" aria-label="Browser tabs"></div>
+                <button id="br-new" class="ws-icon" type="button" title="New tab" aria-label="New browser tab"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+                <span class="spacer"></span>
+                <button type="button" class="ws-icon" data-max="browser" title="Maximize this pane" aria-label="Maximize browser pane"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+                <button type="button" class="ws-icon" data-hide="browser" title="Hide this pane" aria-label="Hide browser pane"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+              </header>
+              <form id="br-bar" class="br-bar" novalidate>
+                <button type="button" id="br-back" class="ws-icon" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <button type="button" id="br-fwd" class="ws-icon" title="Forward" aria-label="Forward"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+                <button type="button" id="br-reload" class="ws-icon" title="Reload" aria-label="Reload"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg></button>
+                <input id="br-url" type="text" placeholder="Type a URL" aria-label="Address" spellcheck="false" autocomplete="off">
+                <a id="br-ext" class="ws-icon" href="#" target="_blank" rel="noopener noreferrer" title="Open in your normal browser" aria-label="Open in your normal browser" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+              </form>
+              <p id="br-note" class="br-note" hidden></p>
+              <div id="br-body" class="br-body"></div>
+            </section>
           </div>
-          <button id="tp-team" type="button" title="Open several agent terminals at once">Launch team…</button>
-          <span class="spacer"></span>
-          <div class="tp-seg" id="tp-layout" role="group" aria-label="Layout">
-            <button type="button" data-l="auto" title="Auto grid" aria-label="Auto grid">▦</button>
-            <button type="button" data-l="cols" title="Side by side" aria-label="Side by side">◫</button>
-            <button type="button" data-l="rows" title="Stacked" aria-label="Stacked">⬓</button>
-          </div>
+          <div id="split-files" class="ws-split" role="separator" tabindex="0" aria-label="Resize files pane" title="Drag to resize · double-click to reset"></div>
+          <section id="pane-files" class="ws-pane" aria-label="Files">
+            <header class="ws-head">
+              <div id="fl-tabs" class="ws-tabs" role="tablist" aria-label="Open files"></div>
+              <span class="spacer"></span>
+              <button type="button" class="ws-icon" data-max="files" title="Maximize this pane" aria-label="Maximize files pane"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+              <button type="button" class="ws-icon" data-hide="files" title="Hide this pane" aria-label="Hide files pane"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </header>
+            <div id="fl-body" class="fl-body">
+              <div id="fl-editor" class="fl-editor"></div>
+              <div id="split-tree" class="ws-split" role="separator" tabindex="0" aria-label="Resize file list" title="Drag to resize · double-click to reset"></div>
+              <aside id="fl-side" class="fl-side">
+                <input id="fl-filter" type="search" placeholder="Filter files…" aria-label="Filter files" spellcheck="false" autocomplete="off">
+                <div id="fl-tree" class="fl-tree" role="tree"></div>
+              </aside>
+            </div>
+          </section>
         </div>
-        <div id="pet" class="pet" data-state="idle">
-          <div id="pet-bubble" class="pet-bubble" role="status" aria-live="polite" hidden></div>
-          <button id="pet-btn" class="pet-btn" type="button" aria-pressed="false" aria-label="Voice pet. Click and speak to open or close agents. Double-click to pick it up and move it. Arrow keys also move it." title="Click: talk to me  ·  Double-click: move me">
-            <svg viewBox="0 0 96 96" width="88" height="88" aria-hidden="true">
-              <defs>
-                <linearGradient id="pet-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdcb4"/><stop offset="1" stop-color="#f2a165"/></linearGradient>
-                <radialGradient id="pet-aura-g"><stop offset="0" stop-color="#7aa2ff" stop-opacity=".55"/><stop offset="1" stop-color="#7aa2ff" stop-opacity="0"/></radialGradient>
-              </defs>
-              <circle class="pet-aura" cx="48" cy="56" r="46" fill="url(#pet-aura-g)"/>
-              <ellipse class="pet-shadow" cx="48" cy="89" rx="25" ry="4"/>
-              <g class="pet-rig">
-                <g class="pet-tail"><path d="M74 78 C94 78 96 54 84 50" fill="none" stroke="#f2a165" stroke-width="10" stroke-linecap="round"/><path d="M84 50 C82 49 81 50 80 51" fill="none" stroke="#fff1de" stroke-width="10" stroke-linecap="round"/></g>
-                <g class="pet-ear l"><path d="M17 52 Q12 24 21 12 Q24 9 28 12 L44 31 Z" fill="#f2a165"/><path d="M22 42 Q19 28 23 19 L35 31 Z" fill="#ff9aa8"/></g>
-                <g transform="translate(96 0) scale(-1 1)"><g class="pet-ear r"><path d="M17 52 Q12 24 21 12 Q24 9 28 12 L44 31 Z" fill="#f2a165"/><path d="M22 42 Q19 28 23 19 L35 31 Z" fill="#ff9aa8"/></g></g>
-                <ellipse cx="48" cy="58" rx="35" ry="30" fill="url(#pet-fur)"/>
-                <ellipse cx="48" cy="74" rx="17" ry="11" fill="#fff1de"/>
-                <g fill="#d9763f"><rect x="44.5" y="31" width="3" height="8" rx="1.5"/><rect x="40" y="32" width="3" height="6" rx="1.5" transform="rotate(-14 41.5 35)"/><rect x="49" y="32" width="3" height="6" rx="1.5" transform="rotate(14 50.5 35)"/></g>
-                <g class="pet-cheeks" fill="#ff8f9f" opacity=".5"><circle cx="26" cy="64" r="4.5"/><circle cx="70" cy="64" r="4.5"/></g>
-                <g class="pet-eyes">
-                  <g class="eyes-open"><g class="pet-look">
-                    <g class="pet-eye"><ellipse cx="35" cy="56" rx="5.4" ry="6.6" fill="#2b1a12"/><circle cx="36.8" cy="53.6" r="2" fill="#fff"/><circle cx="33.6" cy="58.4" r="1" fill="#fff" opacity=".8"/></g>
-                    <g class="pet-eye"><ellipse cx="61" cy="56" rx="5.4" ry="6.6" fill="#2b1a12"/><circle cx="62.8" cy="53.6" r="2" fill="#fff"/><circle cx="59.6" cy="58.4" r="1" fill="#fff" opacity=".8"/></g>
-                  </g></g>
-                  <g class="eyes-happy" fill="none" stroke="#2b1a12" stroke-width="3" stroke-linecap="round"><path d="M29.5 58 q5.5 -8 11 0"/><path d="M55.5 58 q5.5 -8 11 0"/></g>
-                  <g class="eyes-closed" fill="none" stroke="#2b1a12" stroke-width="2.8" stroke-linecap="round"><path d="M29.5 57 q5.5 4.5 11 0"/><path d="M55.5 57 q5.5 4.5 11 0"/></g>
-                </g>
-                <path d="M45.2 63.2 h5.6 l-2.8 3.4 z" fill="#d9696f" stroke="#d9696f" stroke-width="1.4" stroke-linejoin="round"/>
-                <g class="pet-mouths" fill="none" stroke="#7a3f2a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path class="m-cat" d="M42 69 q3 3.4 6 0 q3 3.4 6 0"/>
-                  <ellipse class="m-o" cx="48" cy="70.5" rx="3" ry="3.6" fill="#7a3f2a"/>
-                  <path class="m-big" d="M41.5 67.5 q6.5 9.5 13 0 z" fill="#7a3f2a"/>
-                  <path class="m-sad" d="M42.5 72 q5.5 -4.5 11 0"/>
-                </g>
-                <g class="pet-whiskers" stroke="#c9895b" stroke-width="1.5" stroke-linecap="round" opacity=".75"><path d="M22 60 L10 57"/><path d="M22 65 L10 66"/><path d="M74 60 L86 57"/><path d="M74 65 L86 66"/></g>
-                <ellipse class="pet-paw l" cx="34" cy="86" rx="8.5" ry="5.2" fill="#fff1de" stroke="#f2a165" stroke-width="1.5"/>
-                <ellipse class="pet-paw r" cx="62" cy="86" rx="8.5" ry="5.2" fill="#fff1de" stroke="#f2a165" stroke-width="1.5"/>
-              </g>
-              <g class="fx fx-listen" fill="#7aa2ff"><rect class="bar" x="38" y="2" width="4.5" height="14" rx="2.2"/><rect class="bar" x="45.8" y="2" width="4.5" height="14" rx="2.2"/><rect class="bar" x="53.6" y="2" width="4.5" height="14" rx="2.2"/></g>
-              <g class="fx fx-think" fill="#ffd166"><circle class="dot" cx="38" cy="8" r="3"/><circle class="dot" cx="48" cy="8" r="3"/><circle class="dot" cx="58" cy="8" r="3"/></g>
-              <g class="fx fx-happy" fill="#ffd166"><path class="sp" d="M14 20 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z"/><path class="sp" d="M82 14 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 z"/><path class="sp" d="M78 36 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2 z"/></g>
-              <g class="fx fx-sad"><path d="M78 24 q5 7 0 11 q-5 -4 0 -11 z" fill="#7ec8ff"/></g>
-              <g class="fx fx-sleep" fill="#9aa3b5" font-family="ui-rounded, system-ui, sans-serif" font-weight="700"><text class="z" x="68" y="26" font-size="13">z</text><text class="z" x="78" y="14" font-size="10">z</text><text class="z" x="86" y="5" font-size="8">z</text></g>
-            </svg>
-          </button>
+        <div id="tp-new-menu" class="popover tp-pop" hidden></div>
+        <div id="voice-hud" class="voice-hud" data-state="idle" role="status" aria-live="polite" hidden>
+          <span class="vh-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="voice-hud-text"></span>
         </div>
       </section>
     </main>
@@ -296,13 +304,23 @@
       <div class="modal-foot"><span class="spacer"></span><button id="tp-picker-cancel" type="button">Cancel</button><button id="tp-picker-use" type="button" class="primary">Use this folder</button></div>
     </div>
   </div>
+  <div id="settings-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head"><h2 id="settings-title">Settings</h2><button id="settings-close" class="icon-btn" aria-label="Close">×</button></div>
+      <section class="set-sec" aria-labelledby="team-title">
+        <h3 id="team-title">Cowork team</h3>
+        <p class="muted small">Who opens when you press <b>Launch team</b> in a new project.</p>
+        <div id="team-rows" class="set-rows"></div>
+        <p id="team-sum" class="muted small set-sum" aria-live="polite"></p>
+      </section>
+      <div class="modal-foot"><button id="team-reset" type="button" class="link set-reset">Reset to one of each</button><span class="spacer"></span><span id="settings-saved" class="set-saved" aria-live="polite"></span><button id="settings-done" type="button" class="primary">Done</button></div>
+    </div>
+  </div>
   <div id="tp-team-modal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tp-team-title">
-      <div class="modal-head"><h2 id="tp-team-title">Launch a team in this folder</h2><button id="tp-team-close" class="icon-btn" aria-label="Close">×</button></div>
-      <p class="muted small">Open several terminals at once. Choose how many of each.</p>
-      <div id="tp-team-rows"></div>
+      <div class="modal-head"><h2 id="tp-team-title">Open an agent</h2><button id="tp-team-close" class="icon-btn" aria-label="Close">×</button></div>
+      <div id="tp-team-rows" class="tp-team-grid"></div>
       <p id="tp-team-error" class="error" role="alert"></p>
-      <div class="modal-foot"><span class="spacer"></span><button id="tp-team-cancel" type="button">Cancel</button><button id="tp-team-go" type="button" class="primary">Launch</button></div>
     </div>
   </div>
 
@@ -314,6 +332,8 @@
   <script src="/assets/pane.js"></script>
   <script src="/assets/tools.js"></script>
   <script src="/assets/composer.js"></script>
+  <script src="/assets/fx.js"></script>
   <script src="/assets/terminals.js"></script>
+  <script src="/assets/workspace.js"></script>
 </body>
 </html>

@@ -14,6 +14,7 @@ import { gitInfo, registerFeatures } from './features.js';
 import { listFolders, listProjectFiles, resolveProjectFolder } from './folders.js';
 import { loadKnowledge, refreshKnowledge } from './knowledge.js';
 import { registerTerminals } from './terminals.js';
+import { registerWorkspace } from './workspace.js';
 
 const agents = buildAgents();
 const runs = new Map(); // live runs in memory; finished ones are read back from disk
@@ -230,6 +231,7 @@ app.post('/api/runs', requireAuth, async (req, res) => {
   }
 });
 registerFeatures(app, { getRun, runs, agents, startRun });
+registerWorkspace(app, { dashboardPort: config.port });
 const terminals = registerTerminals(app);
 
 app.get('/api/runs', requireAuth, async (_req, res) => {

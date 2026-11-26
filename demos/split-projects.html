@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delta: projects side by side (reference demo)</title>
+<style>
+/* Tokens copied from public/assets/style.css so the real build can reuse them unchanged */
+:root{
+  --bg:#000; --sidebar:#050505; --panel:#0a0a0a; --panel-2:#080808; --line:#1c1c1c;
+  --text:#e6e6e8; --muted:#86868c; --accent:#b9bcc6; --good:#6fbf98; --warn:#d9ad4a; --bad:#e5786d;
+  --chrome:#1b1b1f; --chrome-line:#2b2b30; --chrome-hover:rgba(255,255,255,.07); --chrome-on:rgba(255,255,255,.12);
+  --ease:cubic-bezier(.23,1,.32,1);
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--chrome);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- top bar ---------- */
+.top{height:48px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 14px 0 18px;border-bottom:1px solid #000}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650}
+.brand svg{color:var(--accent)}
+.ibtn{width:30px;height:30px;border-radius:8px;display:inline-grid;place-items:center;color:var(--muted);transition:background .15s,color .15s}
+.ibtn:hover{background:var(--chrome-hover);color:var(--text)}
+.ibtn[aria-pressed="true"]{background:var(--chrome-on);color:var(--text)}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:#111114;border:1px solid var(--chrome-line)}
+.seg button{display:inline-flex;align-items:center;gap:7px;padding:5px 14px;border-radius:8px;color:var(--muted);transition:background .15s,color .15s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--chrome-on);color:var(--text)}
+.top-r{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.pill{height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--chrome-line);color:var(--muted);transition:background .15s,color .15s,border-color .15s}
+.pill:hover{background:var(--chrome-hover);color:var(--text);border-color:#3a3a40}
+.pill.on{color:#0a0a0a;background:#dcdde2;border-color:#dcdde2;font-weight:600}
+.tp-seg{display:inline-flex;margin:0 6px;border:1px solid var(--chrome-line);border-radius:9px;overflow:hidden}
+.tp-seg button{width:34px;height:28px;display:grid;place-items:center;color:var(--muted)}
+.tp-seg button:hover{background:var(--chrome-hover);color:var(--text)}
+.tp-seg button[aria-pressed="true"]{background:var(--chrome-on);color:var(--text)}
+
+/* ---------- shell ---------- */
+.layout{display:grid;grid-template-columns:264px 1fr;height:calc(100vh - 48px);transition:grid-template-columns .25s var(--ease)}
+.layout.side-collapsed{grid-template-columns:0 1fr}
+.layout.side-collapsed .sidebar{visibility:hidden;padding:0;border:0;margin:0}
+.sidebar{margin:8px 0 12px 12px;background:var(--panel);border:1px solid var(--chrome-line);border-radius:16px;padding:14px 10px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.newrun{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:10px;font-weight:500;text-align:left;width:100%}
+.newrun:hover{background:#101012}
+.plist{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.proj{position:relative;display:flex;align-items:center;gap:8px;padding:9px 8px 9px 6px;border-radius:10px;cursor:pointer;color:var(--muted);user-select:none;-webkit-user-select:none;touch-action:none;transition:background .15s,color .15s}
+.proj:hover{background:#101012;color:var(--text)}
+.proj.open{color:var(--text)}
+.proj.focus{background:#141417}
+.proj .grip{width:14px;display:grid;place-items:center;opacity:0;color:var(--muted);transition:opacity .15s;cursor:grab}
+.proj:hover .grip,.proj:focus-visible .grip{opacity:1}
+.proj .pdot{width:8px;height:8px;border-radius:50%;flex:none}
+.proj .pname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.proj.focus .pname{font-weight:600}
+.glyph{display:block;opacity:.9}
+.pmenu{position:absolute;right:6px;top:50%;margin-top:-13px;background:#141417;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--muted);opacity:0;transition:opacity .15s,background .15s}
+.proj:hover .gl,.proj:focus-within .gl{opacity:0}
+.gl{transition:opacity .15s}
+.proj:hover .pmenu,.proj:focus-within .pmenu,.pmenu[aria-expanded="true"]{opacity:1}
+.pmenu:hover{background:var(--chrome-hover);color:var(--text)}
+.side-hint{margin:14px 6px 0;padding:11px 12px;border:1px dashed #2a2a30;border-radius:10px;color:var(--muted);font-size:12.5px;line-height:1.5}
+.side-hint b{color:var(--text);font-weight:600}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:2px;color:var(--muted);font-size:13px}
+.side-foot span{padding:6px 10px}
+.menu{position:fixed;z-index:60;min-width:196px;padding:5px;border-radius:12px;background:#111114;border:1px solid var(--chrome-line);box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:8px;text-align:left}
+.menu button:hover,.menu button:focus-visible{background:var(--chrome-hover);outline:0}
+.menu button[disabled]{opacity:.4;cursor:default;background:none}
+.menu .mh{padding:6px 10px 4px;font-size:11.5px;color:var(--muted)}
+
+/* ---------- stage: the area the terminals live in ---------- */
+.stage{min-width:0;padding:8px 12px 12px 8px;display:flex}
+.layout.side-collapsed .stage{padding-left:12px}
+.stage-in{position:relative;flex:1;min-width:0;min-height:0}
+.groups{position:absolute;inset:0;display:flex;gap:0}
+.groups.row{flex-direction:row}
+.groups.col{flex-direction:column}
+.group{position:relative;container-type:inline-size;min-width:0;min-height:0;display:flex;flex-direction:column;background:#101013;border:1px solid var(--chrome-line);border-radius:14px;overflow:hidden;transition:border-color .2s,opacity .2s}
+.group.focus{border-color:#4a4a52}
+.group.src{opacity:.45}
+.gh{display:flex;align-items:center;gap:9px;height:38px;padding:0 8px 0 8px;flex:none;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.gh .grip{color:var(--muted);display:grid;place-items:center;width:18px}
+.gh:hover .grip{color:var(--text)}
+.gh .gdot{width:8px;height:8px;border-radius:50%}
+.gh .gname{font-weight:600;white-space:nowrap}
+.gh .gpath{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gh .gcount{color:var(--muted);font-size:12px;padding:1px 7px;border:1px solid var(--chrome-line);border-radius:999px}
+.gh .ibtn{width:26px;height:26px}
+.gbody{flex:1;min-height:0;display:grid;gap:8px;padding:0 8px 8px}
+.gbody.l-cols{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.gbody.l-rows{grid-auto-flow:row;grid-auto-rows:minmax(0,1fr)}
+.gbody.l-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.gbody.l-grid .tpane:last-child:nth-child(odd){grid-column:1/-1}
+.gbody.l-single .tpane:not(:first-child){display:none}
+/* a narrow side with 3+ terminals falls back to a grid instead of squeezing columns */
+@container (max-width:700px){
+  .gbody.l-cols.many{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+  .gbody.l-cols.many .tpane:last-child:nth-child(odd){grid-column:1/-1}
+}
+.divider{flex:none;position:relative;z-index:3;touch-action:none}
+.groups.row .divider{width:12px;cursor:col-resize}
+.groups.col .divider{height:12px;cursor:row-resize}
+.divider::after{content:"";position:absolute;border-radius:2px;background:#fff;opacity:0;transition:opacity .15s}
+.groups.row .divider::after{left:5px;right:5px;top:calc(50% - 22px);height:44px}
+.groups.col .divider::after{top:5px;bottom:5px;left:calc(50% - 22px);width:44px}
+.divider:hover::after,.divider.drag::after,.divider:focus-visible::after{opacity:.35}
+.divider:focus-visible{outline:0}
+
+/* ---------- a terminal pane (same look as the real app) ---------- */
+.tpane{min-width:0;min-height:0;display:flex;flex-direction:column;background:#000;border:1px solid var(--chrome-line);border-radius:12px;overflow:hidden;container-type:inline-size}
+.th{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;flex:none;border-bottom:1px solid #111;font-size:12.5px;white-space:nowrap}
+.th b{font-weight:650}
+.th .ti{font-size:13px}.ti.claude{color:#e0735f}.ti.codex{color:var(--good)}
+.th .tcwd{display:flex;align-items:center;gap:6px;color:var(--muted);font-family:var(--mono);font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.th .spacer{flex:1}.th .tx{color:var(--muted);letter-spacing:6px;font-size:12px}
+@container (max-width:330px){.th .tcwd{display:none}}
+.sd{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.sd.ok{background:var(--good)}.sd.busy{background:var(--warn)}
+.tb{flex:1;min-height:0;overflow:hidden;padding:10px 10px 0;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:#c9c9cd}
+.tb pre{margin:0;font:inherit;white-space:pre-wrap;word-break:break-word}
+.tb .dim{color:#7d7d84}.tb .em{color:#f1f1f3;font-weight:600}.tb .hl{display:block;background:#4a4a46;padding:3px 6px;margin:6px -4px;color:#f1f1f3}
+.tb .red{color:var(--bad)}.tb .blue{color:#6aa2ff}.tb .org{color:#e0735f}
+.tf{flex:none;padding:6px 10px 8px;font-family:var(--mono);font-size:11.5px;color:#c9c9cd}
+.tf .box{border-top:1px solid #2a2a2e;border-bottom:1px solid #2a2a2e;padding:5px 0;margin-bottom:5px}
+.tf .st{color:#7d7d84}.tf .st b{color:#e0735f;font-weight:400}
+.cur{display:inline-block;width:7px;height:13px;border:1px solid #ccc;vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* ---------- drag layer ---------- */
+.chip{position:fixed;left:0;top:0;z-index:100;display:none;align-items:center;gap:9px;padding:8px 14px 8px 11px;border-radius:11px;background:#1d1d21;border:1px solid #4a4a52;box-shadow:0 14px 34px rgba(0,0,0,.55);font-weight:600;pointer-events:none;will-change:transform}
+.chip i{width:9px;height:9px;border-radius:50%}
+body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
+body.dragging *{cursor:grabbing!important}
+.overlay{position:absolute;inset:0;z-index:20;pointer-events:none;opacity:0;transition:opacity .18s var(--ease)}
+body.dragging .overlay{opacity:1}
+.zone{position:absolute;border-radius:14px;background:rgba(255,255,255,.055);opacity:0;transition:left .22s var(--ease),top .22s var(--ease),width .22s var(--ease),height .22s var(--ease),opacity .15s}
+.zone.on{opacity:1}
+/* Border Glow idea from React Bits: the lit edge points toward the pointer */
+.zone::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;
+  background:conic-gradient(from var(--a,0deg),rgba(255,255,255,.95),rgba(255,255,255,.14) 22%,rgba(255,255,255,.14) 78%,rgba(255,255,255,.95));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.zone span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:7px 14px;border-radius:999px;background:#e9e9ec;color:#0a0a0a;font-weight:600;font-size:13px;white-space:nowrap}
+.dk{position:absolute;width:38px;height:38px;border-radius:11px;background:#18181b;border:1px solid #3a3a40;display:grid;place-items:center;color:var(--muted);transition:background .15s,color .15s,transform .2s var(--ease),border-color .15s}
+.dk.on{background:#e9e9ec;color:#0a0a0a;border-color:#e9e9ec;transform:scale(1.12)}
+.dk.off{display:none}
+.dk[data-side="left"]{left:14px;top:calc(50% - 19px)}
+.dk[data-side="right"]{right:14px;top:calc(50% - 19px)}
+.dk[data-side="top"]{top:14px;left:calc(50% - 19px)}
+.dk[data-side="bottom"]{bottom:14px;left:calc(50% - 19px)}
+.dk[data-side="center"]{left:calc(50% - 19px);top:calc(50% - 19px)}
+
+.cursor{position:fixed;left:0;top:0;z-index:110;display:none;pointer-events:none}
+.cap{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;padding:9px 16px;border-radius:999px;background:#e9e9ec;color:#0a0a0a;font-weight:600;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+.cap.on{opacity:1}
+.toast{position:absolute;left:50%;bottom:18px;z-index:31;display:flex;align-items:center;gap:14px;padding:9px 10px 9px 16px;border-radius:12px;background:#1d1d21;border:1px solid #3a3a40;box-shadow:0 12px 30px rgba(0,0,0,.5);transform:translate(-50%,16px);opacity:0;pointer-events:none;transition:transform .3s var(--ease),opacity .2s}
+.toast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.toast button{padding:4px 11px;border-radius:8px;background:var(--chrome-on);font-weight:600}
+.toast button:hover{background:rgba(255,255,255,.2)}
+
+/* ---------- notes drawer ---------- */
+.notes{position:fixed;top:56px;right:12px;bottom:12px;width:340px;z-index:50;padding:18px 18px 20px;border-radius:16px;background:#101013;border:1px solid var(--chrome-line);overflow:auto;transform:translateX(calc(100% + 24px));transition:transform .3s var(--ease)}
+.notes.on{transform:none}
+.notes h2{font-size:15px;margin:0 0 4px}
+.notes h3{font-size:12.5px;color:var(--muted);font-weight:600;margin:18px 0 6px}
+.notes ul,.notes ol{margin:0;padding-left:18px;color:#c9c9cd}
+.notes li{margin:5px 0}
+.notes kbd{font:11.5px var(--mono);padding:1px 6px;border-radius:5px;background:#1d1d21;border:1px solid #333}
+.notes p{margin:0;color:var(--muted)}
+
+/* ---------- small windows: stack, no dragging ---------- */
+.narrow-note{display:none}
+@media (max-width:820px){
+  .top{grid-template-columns:auto 1fr}.top .seg{display:none}
+  #demoBtn,#resetBtn{display:none}
+  .layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .sidebar{margin:8px 12px 0;padding:8px}
+  .plist{flex-direction:row;margin:0;overflow-x:auto}
+  .proj .grip,.pmenu,.side-hint,.side-foot,.newrun,.glyph{display:none}
+  .groups{flex-direction:column!important}
+  .groups .divider{display:none}
+  .narrow-note{display:block;margin:6px 8px 0;color:var(--muted);font-size:12.5px}
+  .stage{padding:8px 12px 12px}
+  .notes{width:auto;left:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.2 6 18h12z"/><path d="M8.2 14h7.6"/></svg>
+    <span>Delta</span>
+    <button class="ibtn" id="sideToggle" aria-label="Toggle sidebar" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+  </div>
+  <div class="seg" role="group" aria-label="Mode">
+    <button type="button" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
+    <button type="button" aria-pressed="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m8 10 3 2-3 2"/></svg>Cowork</button>
+  </div>
+  <div class="top-r">
+    <button class="pill" id="demoBtn" type="button">Watch the drag</button>
+    <button class="pill" id="resetBtn" type="button">Reset</button>
+    <div class="tp-seg" id="layoutSeg" role="group" aria-label="Terminal layout for the focused project">
+      <button type="button" data-l="single" aria-label="One terminal" title="One terminal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="14" rx="3"/></svg></button>
+      <button type="button" data-l="grid" aria-label="Grid" title="Grid"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 4v16M4 12h16"/></svg></button>
+      <button type="button" data-l="cols" aria-label="Columns" title="Columns" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 4v16"/></svg></button>
+      <button type="button" data-l="rows" aria-label="Rows" title="Rows"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 12h16"/></svg></button>
+    </div>
+    <button class="ibtn" id="notesBtn" aria-label="Review notes" aria-pressed="false" title="Review notes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg></button>
+  </div>
+</header>
+
+<div class="layout" id="layout">
+  <aside class="sidebar" aria-label="Projects">
+    <button class="newrun" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
+    <ul class="plist" id="plist"></ul>
+    <p class="side-hint" id="sideHint"><b>Work on two at once.</b> Drag a project onto the terminals and drop it on a side.</p>
+    <div class="side-foot"><span>Schedules</span><span>Notifications on</span><span>Settings</span><span>Sign out</span></div>
+  </aside>
+
+  <main class="stage">
+    <div class="stage-in" id="stage">
+      <div class="groups row" id="groups"></div>
+      <div class="overlay" id="overlay" aria-hidden="true">
+        <div class="zone" id="zone"><span id="zoneLabel"></span></div>
+        <div class="dk" data-side="left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 4.5v15"/><path d="M3.5 7.5a3 3 0 0 1 3-3H12v15H6.5a3 3 0 0 1-3-3z" fill="currentColor" stroke="none"/></svg></div>
+        <div class="dk" data-side="right"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 4.5v15"/><path d="M12 4.5h5.5a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H12z" fill="currentColor" stroke="none"/></svg></div>
+        <div class="dk" data-side="top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 12h17"/><path d="M3.5 12V7.5a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3V12z" fill="currentColor" stroke="none"/></svg></div>
+        <div class="dk" data-side="bottom"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 12h17"/><path d="M3.5 12v4.5a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3V12z" fill="currentColor" stroke="none"/></svg></div>
+        <div class="dk" data-side="center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></div>
+      </div>
+      <div class="cap" id="cap" role="status"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="undoBtn">Undo</button></div>
+    </div>
+  </main>
+</div>
+<p class="narrow-note" hidden>Drag to split needs a wider window.</p>
+
+<div class="chip" id="chip"><i></i><span></span></div>
+<svg class="cursor" id="fakeCursor" width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M3 2v19l5-4.6 3.4 7.4 3.2-1.5-3.4-7.2H18z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>
+
+<aside class="notes" id="notes" aria-label="Review notes">
+  <h2>How it works</h2>
+  <p>This is a reference demo. Nothing here touches the real app yet.</p>
+  <h3>Try</h3>
+  <ul>
+    <li>Drag <b>app_development</b> from the sidebar onto the terminals. Four edge handles and a centre handle appear.</li>
+    <li>Drop on an edge: it opens beside the current project. Drop in the centre: it switches, like today.</li>
+    <li>Drag a pane header (the grip) to move a project to another side or swap sides.</li>
+    <li>Drag the divider to resize. Double-click resets to half and half. Arrow keys nudge it.</li>
+    <li>No mouse: the <kbd>⋯</kbd> button on a project row opens it on any side. <kbd>Esc</kbd> cancels a drag.</li>
+    <li>Every move shows an Undo.</li>
+  </ul>
+  <h3>Rules in this demo</h3>
+  <ul>
+    <li>Each side keeps its own terminals, layout and scroll. The header names the project so they never mix.</li>
+    <li>The layout buttons in the top bar act on the focused side (the lighter outline).</li>
+    <li>On a small window it stacks and dragging is off.</li>
+  </ul>
+  <h3>Decide before building</h3>
+  <ol>
+    <li>Two projects side by side, or up to four?</li>
+    <li>Remember the split after a reload?</li>
+    <li>Should a clicked project open beside the current one by default, with drag only for choosing the side?</li>
+  </ol>
+  <h3>Built with</h3>
+  <p>GSAP Flip for the docking motion. React Bits Border Glow idea for the drop outline. The panes, handles and divider are custom: none of the five sources has a split-pane component.</p>
+</aside>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/Flip.min.js"></script>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hasG = !!(window.gsap && window.Flip);
+  if (hasG) gsap.registerPlugin(Flip);
+
+  /* ================= data ================= */
+  const claude = (p, t, convo) => `<span class="org">▟█▙</span>  <span class="em">Claude Code</span> <span class="dim">v2.1.332</span>
+<span class="dim">    ${t.model}
+    Claude Pro
+    ${p.path}</span>
+${convo}`;
+  const codex = (p) => `<span class="blue">&gt;_</span> <span class="em">OpenAI Codex</span> <span class="dim">(v0.172.0)</span>
+<span class="dim">   ${p.path}</span>
+
+<span class="dim">   Ask Codex to do anything</span>`;
+  const P = {
+    dash: { id: 'dash', name: 'AGENTIC DASHBOARD', path: '~/Documents/AGENTIC DASHBOARD', tint: '#b9bcc6',
+      terms: [
+        { kind: 'claude', title: 'Claude Code 1', model: 'Opus 5.5 with high effort', busy: true, tick: 58,
+          convo: `\n<span class="hl">❯ The terminal paste handler only handles images, so text copied on an iPhone isn't on the Mac yet when xterm.js reads the clipboard.</span>
+<span class="dim">Ran 5 shell commands · <span class="red">1 failed</span></span>
+
+● I'm adding a fallback that waits for that data.`, status: '<b>·</b> Spelunking… <span class="tick">(58s · ↓ 5.4k tokens)</span>' },
+        { kind: 'claude', title: 'Claude Code 2', model: 'Sonnet 5.5 with high effort', busy: false,
+          convo: `\n<span class="hl">❯ /model</span>
+  <span class="dim">⎿</span> Set model to <span class="blue">Sonnet 5.5</span> and saved as your default for new sessions` },
+        { kind: 'codex', title: 'Codex 1', busy: false }
+      ] },
+    app: { id: 'app', name: 'app_development', path: '~/Documents/app_development', tint: '#6fbf98',
+      terms: [
+        { kind: 'claude', title: 'Claude Code 1', model: 'Opus 5.5 with high effort', busy: true, tick: 12,
+          convo: `\n<span class="hl">❯ Wire the profile screen to the new /me endpoint and show a loading state.</span>
+<span class="dim">Read 4 files · Edited ProfileScreen.swift</span>
+
+● Added <span class="em">ProfileViewModel</span> with an async load and a skeleton view while it waits.`, status: '<b>·</b> Wiring… <span class="tick">(12s · ↓ 1.8k tokens)</span>' },
+        { kind: 'claude', title: 'Claude Code 2', model: 'Sonnet 5.5 with high effort', busy: false,
+          convo: `\n<span class="hl">❯ run the unit tests</span>
+<span class="dim">Ran 1 shell command</span>
+
+● 42 passed, 0 failed.` },
+        { kind: 'codex', title: 'Codex 1', busy: false }
+      ] }
+  };
+  const ORDER = ['dash', 'app'];
+  const INIT = { groups: ['dash'], dir: 'row', split: .5, focus: 'dash', layout: { dash: 'cols', app: 'cols' } };
+  let S = JSON.parse(JSON.stringify(INIT));
+
+  /* ================= elements ================= */
+  const stage = $('#stage'), groupsEl = $('#groups'), overlay = $('#overlay'), zone = $('#zone');
+  const chip = $('#chip'), cap = $('#cap'), toast = $('#toast');
+  const G = {}, ROW = {};
+
+  const termEl = (p, t) => {
+    const d = document.createElement('section');
+    d.className = 'tpane'; d.dataset.flipId = `t-${p.id}-${t.title}`;
+    const body = t.kind === 'claude' ? claude(p, t, t.convo) : codex(p);
+    const foot = t.kind === 'claude'
+      ? `<div class="box">❯ <span class="cur"></span></div><div class="st">${t.status || '<b>▸▸</b> auto mode on <span class="dim">· esc to interrupt</span>'}</div>`
+      : `<div class="st">GPT-6.1-Sol high · ${p.path}</div>`;
+    d.innerHTML = `<header class="th"><span class="ti ${t.kind}">${t.kind === 'claude' ? '✳' : '⚙'}</span><b>${t.title}</b><span class="tcwd"><i class="sd ${t.busy ? 'busy' : 'ok'}"></i>${p.path}</span><span class="spacer"></span><span class="tx" aria-hidden="true">+ ×</span></header><div class="tb"><pre>${body}</pre></div><div class="tf">${foot}</div>`;
+    return d;
+  };
+  const ICON_GRIP = '<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.3"/><circle cx="8.5" cy="3" r="1.3"/><circle cx="3.5" cy="8" r="1.3"/><circle cx="8.5" cy="8" r="1.3"/><circle cx="3.5" cy="13" r="1.3"/><circle cx="8.5" cy="13" r="1.3"/></svg>';
+  const groupEl = (p) => {
+    const g = document.createElement('section');
+    g.className = 'group'; g.dataset.id = p.id; g.dataset.flipId = `g-${p.id}`;
+    g.setAttribute('aria-label', `${p.name} terminals`);
+    g.innerHTML = `<header class="gh" title="Drag to move this project to another side"><span class="grip">${ICON_GRIP}</span><i class="gdot" style="background:${p.tint}"></i><span class="gname">${p.name}</span><span class="gpath">${p.path}</span><span class="gcount">${p.terms.length}</span><span style="flex:1"></span><button class="ibtn gclose" type="button" aria-label="Close ${p.name} side" title="Close this side"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="gbody l-cols${p.terms.length > 2 ? ' many' : ''}"></div>`;
+    const body = $('.gbody', g);
+    p.terms.forEach(t => body.append(termEl(p, t)));
+    g.addEventListener('pointerdown', () => { if (S.groups.length > 1 && S.focus !== p.id) { S.focus = p.id; syncFocus(); } });
+    $('.gclose', g).addEventListener('click', () => closeGroup(p.id));
+    bindDrag($('.gh', g), p.id, 'group');
+    return g;
+  };
+  const dividerEl = document.createElement('div');
+  dividerEl.className = 'divider'; dividerEl.dataset.flipId = 'divider';
+  dividerEl.setAttribute('role', 'separator'); dividerEl.tabIndex = 0;
+  dividerEl.setAttribute('aria-label', 'Resize projects. Arrow keys move it, Home resets.');
+  ORDER.forEach(id => { G[id] = groupEl(P[id]); });
+
+  const glyphSvg = (pos) => {
+    const r = { all: [1, 1, 16, 12], left: [1, 1, 8, 12], right: [9, 1, 8, 12], top: [1, 1, 16, 6], bottom: [1, 7, 16, 6] }[pos];
+    return `<svg class="glyph" width="20" height="16" viewBox="0 0 18 14" aria-hidden="true"><rect x=".5" y=".5" width="17" height="13" rx="3" fill="none" stroke="currentColor" opacity=".55"/>${r ? `<rect x="${r[0] + 1}" y="${r[1] + 1}" width="${r[2] - 2}" height="${r[3] - 2}" rx="2" fill="currentColor" opacity=".85"/>` : ''}</svg>`;
+  };
+  const ICON_MORE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+  ORDER.forEach(id => {
+    const p = P[id], li = document.createElement('li');
+    li.className = 'proj'; li.dataset.id = id; li.tabIndex = 0; li.setAttribute('role', 'button');
+    li.innerHTML = `<span class="grip">${ICON_GRIP}</span><i class="pdot" style="background:${p.tint}"></i><span class="pname">${p.name}</span><span class="gl"></span><button class="pmenu" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Open ${p.name} beside the current project">${ICON_MORE}</button>`;
+    $('#plist').append(li); ROW[id] = li;
+    bindDrag(li, id, 'project');
+    li.addEventListener('click', (e) => {
+      if (e.target.closest('.pmenu') || li._dragged) { li._dragged = false; return; }
+      if (S.groups.includes(id)) { S.focus = id; syncFocus(); } else commit(() => { S.groups = [id]; S.focus = id; }, `Switched to ${p.name}`);
+    });
+    li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); } });
+    $('.pmenu', li).addEventListener('click', (e) => { e.stopPropagation(); openMenu(id, e.currentTarget); });
+  });
+
+  /* ================= render + motion ================= */
+  const snap = () => hasG && !RM ? Flip.getState('.group, .tpane, .divider') : null;
+  function render() {
+    groupsEl.className = `groups ${S.dir}`;
+    $$('.group', groupsEl).forEach(g => { if (!S.groups.includes(g.dataset.id)) g.remove(); });
+    if (S.groups.length === 1) dividerEl.remove();
+    S.groups.forEach((id, i) => {
+      groupsEl.append(G[id]);
+      if (i === 0 && S.groups.length === 2) groupsEl.append(dividerEl);
+    });
+    S.groups.forEach((id, i) => {
+      const w = S.groups.length === 1 ? 1 : (i === 0 ? S.split : 1 - S.split);
+      G[id].style.flex = `${w} 1 0`;
+      G[id].style.minWidth = G[id].style.minHeight = '0';
+    });
+    ORDER.forEach(id => {
+      const body = $('.gbody', G[id]);
+      body.className = `gbody l-${S.layout[id]}${P[id].terms.length > 2 ? ' many' : ''}`;
+    });
+    // sidebar glyphs
+    ORDER.forEach(id => {
+      const i = S.groups.indexOf(id);
+      let pos = '';
+      if (i >= 0) pos = S.groups.length === 1 ? 'all' : (S.dir === 'row' ? (i === 0 ? 'left' : 'right') : (i === 0 ? 'top' : 'bottom'));
+      $('.gl', ROW[id]).innerHTML = i >= 0 ? glyphSvg(pos) : '';
+      ROW[id].classList.toggle('open', i >= 0);
+    });
+    $('#sideHint').hidden = S.groups.length > 1;
+    syncFocus();
+  }
+  function syncFocus() {
+    if (!S.groups.includes(S.focus)) S.focus = S.groups[0];
+    ORDER.forEach(id => {
+      G[id].classList.toggle('focus', S.groups.length > 1 && S.focus === id);
+      ROW[id].classList.toggle('focus', S.groups.includes(id) && (S.groups.length === 1 || S.focus === id));
+    });
+    $$('#layoutSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === S.layout[S.focus])));
+  }
+  function flip(state) {
+    if (!state) return;
+    Flip.from(state, {
+      duration: .6, ease: 'expo.out', scale: false, absolute: false, nested: true,
+      onEnter: (els) => gsap.fromTo(els, { opacity: 0 }, { opacity: 1, duration: .35, delay: .12 }),
+      onComplete: () => gsap.set('.group, .tpane, .divider', { clearProps: 'all' }) && render()
+    });
+  }
+  let undoSnap = null, toastT;
+  function commit(mut, msg) {
+    undoSnap = JSON.stringify(S);
+    const st = snap(); mut(); render(); flip(st); showToast(msg);
+  }
+  function showToast(msg) {
+    $('#toastMsg').textContent = msg; toast.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), 5200);
+  }
+  $('#undoBtn').addEventListener('click', () => {
+    if (!undoSnap) return;
+    const st = snap(); S = JSON.parse(undoSnap); undoSnap = null; render(); flip(st); toast.classList.remove('on');
+  });
+  function closeGroup(id) {
+    const finish = () => commit(() => { S.groups = S.groups.filter(g => g !== id); S.focus = S.groups[0]; }, `Closed ${P[id].name}. It keeps running in the sidebar.`);
+    if (hasG && !RM) gsap.to(G[id], { opacity: 0, duration: .16, onComplete: () => { gsap.set(G[id], { clearProps: 'opacity' }); finish(); } }); else finish();
+  }
+
+  /* ================= drop planning ================= */
+  const SIDE_WORD = { left: 'on the left', right: 'on the right', top: 'above', bottom: 'below' };
+  const RECT = { left: [0, 0, 50, 100], right: [50, 0, 50, 100], top: [0, 0, 100, 50], bottom: [0, 50, 100, 50], center: [0, 0, 100, 100] };
+  function groupAt(x, y) {
+    return S.groups.find(id => { const r = G[id].getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+  }
+  function plan(id, z, x, y) {
+    const open = S.groups, isOpen = open.includes(id), p = P[id];
+    if (z === 'center') {
+      if (open.length === 1) {
+        if (isOpen) return null;
+        return { label: `Switch to ${p.name}`, rect: RECT.center, run: () => { S.groups = [id]; S.focus = id; } };
+      }
+      const t = x == null ? S.groups.find(g => g !== id) : groupAt(x, y);
+      if (!t || t === id) return null;
+      const r = G[t].getBoundingClientRect(), s = stage.getBoundingClientRect();
+      return { label: 'Swap sides', rect: [(r.left - s.left) / s.width * 100, (r.top - s.top) / s.height * 100, r.width / s.width * 100, r.height / s.height * 100],
+        run: () => { S.groups = [S.groups[1], S.groups[0]]; } };
+    }
+    if (open.length === 1 && isOpen) return null;
+    if (open.length === 2 && !isOpen) return null;
+    const other = isOpen ? open.find(g => g !== id) : open[0];
+    const order = (z === 'left' || z === 'top') ? [id, other] : [other, id];
+    const dir = (z === 'left' || z === 'right') ? 'row' : 'col';
+    return { label: `${isOpen ? 'Move' : 'Open'} ${p.name} ${SIDE_WORD[z]}`, rect: RECT[z],
+      run: () => { if (dir !== S.dir || !isOpen) S.split = .5; S.dir = dir; S.groups = order; S.focus = id; } };
+  }
+  function zoneAt(x, y) {
+    const r = stage.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    const rx = (x - r.left) / r.width, ry = (y - r.top) / r.height, t = .27;
+    const m = Math.min(rx, 1 - rx, ry, 1 - ry);
+    if (m > t) return 'center';
+    return m === rx ? 'left' : m === 1 - rx ? 'right' : m === ry ? 'top' : 'bottom';
+  }
+
+  /* ================= drag engine (pointer based, used by mouse, touch and the demo) ================= */
+  let drag = null;
+  function startDrag(id, kind, x, y) {
+    drag = { id, kind, z: null, plan: null };
+    toast.classList.remove('on');
+    document.body.classList.add('dragging');
+    chip.style.display = 'flex'; $('i', chip).style.background = P[id].tint; $('span', chip).textContent = P[id].name;
+    if (kind === 'group') G[id].classList.add('src');
+    $$('.dk', overlay).forEach(d => {
+      const pl = plan(id, d.dataset.side, null, null);
+      d.classList.toggle('off', !pl);
+    });
+    moveDrag(x, y);
+  }
+  function moveDrag(x, y) {
+    if (!drag) return;
+    chip.style.transform = `translate(${x + 14}px,${y + 12}px)`;
+    const z = zoneAt(x, y);
+    const pl = z ? plan(drag.id, z, x, y) : null;
+    drag.z = pl ? z : null; drag.plan = pl;
+    $$('.dk', overlay).forEach(d => d.classList.toggle('on', pl && d.dataset.side === z));
+    if (pl) {
+      const [l, t, w, h] = pl.rect;
+      Object.assign(zone.style, { left: l + '%', top: t + '%', width: w + '%', height: h + '%' });
+      $('#zoneLabel').textContent = pl.label;
+      const s = stage.getBoundingClientRect(), cx = s.left + (l + w / 2) / 100 * s.width, cy = s.top + (t + h / 2) / 100 * s.height;
+      zone.style.setProperty('--a', `${Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90}deg`);
+      zone.classList.add('on');
+    } else zone.classList.remove('on');
+  }
+  function endDrag(commitIt) {
+    if (!drag) return;
+    const d = drag; drag = null;
+    document.body.classList.remove('dragging'); chip.style.display = 'none'; zone.classList.remove('on');
+    G[d.id].classList.remove('src');
+    if (commitIt && d.plan) commit(d.plan.run, d.plan.label);
+  }
+  function bindDrag(el, id, kind) {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button') || innerWidth <= 820) return;
+      stopDemo();
+      const sx = e.clientX, sy = e.clientY; let live = false;
+      const mv = (ev) => {
+        if (!live && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) { live = true; el._dragged = true; startDrag(id, kind, ev.clientX, ev.clientY); }
+        if (live) { ev.preventDefault(); moveDrag(ev.clientX, ev.clientY); }
+      };
+      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); if (live) endDrag(true); };
+      const cancel = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); endDrag(false); };
+      addEventListener('pointermove', mv, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
+      el._cancel = cancel;
+    });
+  }
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (drag) { endDrag(false); } closeMenu(); }
+  });
+
+  /* ================= keyboard route: the ⋯ menu ================= */
+  let menuEl = null, menuBtn = null;
+  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; menuBtn && menuBtn.setAttribute('aria-expanded', 'false'); menuBtn && menuBtn.focus(); menuBtn = null; } }
+  function openMenu(id, btn) {
+    closeMenu(); menuBtn = btn; btn.setAttribute('aria-expanded', 'true');
+    const m = document.createElement('div'); m.className = 'menu'; m.setAttribute('role', 'menu');
+    m.innerHTML = `<div class="mh">${S.groups.includes(id) ? 'Move' : 'Open'} ${P[id].name}</div>`;
+    [['right', 'on the right'], ['left', 'on the left'], ['top', 'above'], ['bottom', 'below']].forEach(([z, w]) => {
+      const pl = plan(id, z, null, null), b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = (S.groups.includes(id) ? 'Move ' : 'Open ') + w;
+      if (!pl) b.disabled = true; else b.addEventListener('click', () => { closeMenu(); commit(pl.run, pl.label); });
+      m.append(b);
+    });
+    document.body.append(m);
+    const r = btn.getBoundingClientRect();
+    m.style.left = Math.min(r.right + 6, innerWidth - 210) + 'px'; m.style.top = r.top - 4 + 'px';
+    (m.querySelector('button:not([disabled])') || m).focus();
+    m.addEventListener('keydown', (e) => {
+      const items = [...m.querySelectorAll('button:not([disabled])')], i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      if (e.key === 'Tab') closeMenu();
+    });
+    menuEl = m;
+  }
+  addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target) && !e.target.closest('.pmenu')) closeMenu(); });
+
+  /* ================= divider ================= */
+  dividerEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); dividerEl.classList.add('drag'); dividerEl.setPointerCapture(e.pointerId);
+    const mv = (ev) => {
+      const r = groupsEl.getBoundingClientRect();
+      const v = S.dir === 'row' ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height;
+      setSplit(v);
+    };
+    const up = () => { dividerEl.classList.remove('drag'); dividerEl.removeEventListener('pointermove', mv); dividerEl.removeEventListener('pointerup', up); };
+    dividerEl.addEventListener('pointermove', mv); dividerEl.addEventListener('pointerup', up);
+  });
+  function setSplit(v) {
+    S.split = Math.max(.22, Math.min(.78, v));
+    S.groups.forEach((id, i) => { G[id].style.flex = `${i === 0 ? S.split : 1 - S.split} 1 0`; });
+    dividerEl.setAttribute('aria-valuenow', Math.round(S.split * 100));
+  }
+  dividerEl.addEventListener('dblclick', () => { const st = snap(); setSplit(.5); flip(st); });
+  dividerEl.addEventListener('keydown', (e) => {
+    const k = { ArrowLeft: -.02, ArrowUp: -.02, ArrowRight: .02, ArrowDown: .02 }[e.key];
+    if (k) { e.preventDefault(); setSplit(S.split + k); }
+    if (e.key === 'Home') { e.preventDefault(); setSplit(.5); }
+  });
+
+  /* ================= chrome ================= */
+  $('#sideToggle').addEventListener('click', (e) => { const on = $('#layout').classList.toggle('side-collapsed'); e.currentTarget.setAttribute('aria-pressed', String(on)); });
+  $('#notesBtn').addEventListener('click', (e) => { const on = $('#notes').classList.toggle('on'); e.currentTarget.setAttribute('aria-pressed', String(on)); });
+  $('#resetBtn').addEventListener('click', () => { stopDemo(); const st = snap(); S = JSON.parse(JSON.stringify(INIT)); render(); flip(st); toast.classList.remove('on'); });
+  $$('#layoutSeg button').forEach(b => b.addEventListener('click', () => { const st = snap(); S.layout[S.focus] = b.dataset.l; render(); flip(st); }));
+
+  /* ================= "Watch the drag": the same drag engine, driven by a fake cursor ================= */
+  let run = 0;
+  const cursor = $('#fakeCursor');
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const glide = (from, to, dur, onUp) => new Promise(res => gsap.to(from, { x: to.x, y: to.y, duration: dur, ease: 'power2.inOut', onUpdate: onUp, onComplete: res }));
+  const say = (t) => { cap.textContent = t; cap.classList.toggle('on', !!t); };
+  function stopDemo() { run++; cap.classList.remove('on'); cursor.style.display = 'none'; if (drag) endDrag(false); }
+  async function demo() {
+    if (!hasG) { showToast('The demo needs the GSAP script to load (check your connection).'); return; }
+    stopDemo(); const me = run;
+    $('#notes').classList.remove('on'); $('#notesBtn').setAttribute('aria-pressed', 'false'); $('#layout').classList.remove('side-collapsed');
+    const st = snap(); S = JSON.parse(JSON.stringify(INIT)); render(); flip(st); toast.classList.remove('on');
+    await wait(700); if (me !== run) return;
+    const c = { x: innerWidth * .5, y: innerHeight * .75 };
+    const at = (fn) => { cursor.style.transform = `translate(${c.x}px,${c.y}px)`; fn && fn(); };
+    cursor.style.display = 'block'; at();
+    const stg = () => stage.getBoundingClientRect();
+    const rowC = () => { const r = ROW.app.getBoundingClientRect(); return { x: r.left + 70, y: r.top + r.height / 2 }; };
+    say('1. Pick up app_development in the sidebar');
+    await glide(c, rowC(), .9, () => at()); if (me !== run) return;
+    await wait(350); if (me !== run) return;
+    startDrag('app', 'project', c.x, c.y);
+    say('2. Drag it over the terminals, then to the right edge');
+    const s = stg();
+    await glide(c, { x: s.left + s.width * .5, y: s.top + s.height * .5 }, 1.0, () => at(() => moveDrag(c.x, c.y))); if (me !== run) return;
+    await wait(500); if (me !== run) return;
+    await glide(c, { x: s.right - s.width * .1, y: s.top + s.height * .5 }, .8, () => at(() => moveDrag(c.x, c.y))); if (me !== run) return;
+    await wait(900); if (me !== run) return;
+    endDrag(true); say('3. Both projects are now open side by side'); toast.classList.remove('on');
+    await wait(2000); if (me !== run) return;
+    const hdr = () => { const r = $('.gh', G.app).getBoundingClientRect(); return { x: r.left + 120, y: r.top + r.height / 2 }; };
+    say('4. Drag a pane header to the bottom edge to stack them');
+    await glide(c, hdr(), .9, () => at()); if (me !== run) return;
+    await wait(300); startDrag('app', 'group', c.x, c.y);
+    const s2 = stg();
+    await glide(c, { x: s2.left + s2.width * .5, y: s2.bottom - s2.height * .1 }, 1.1, () => at(() => moveDrag(c.x, c.y))); if (me !== run) return;
+    await wait(900); if (me !== run) return;
+    endDrag(true); toast.classList.remove('on');
+    await wait(1800); if (me !== run) return;
+    say('5. Drag the divider to give one project more room');
+    const dv = dividerEl.getBoundingClientRect();
+    await glide(c, { x: dv.left + dv.width / 2, y: dv.top + dv.height / 2 }, .9, () => at()); if (me !== run) return;
+    dividerEl.classList.add('drag');
+    const r = groupsEl.getBoundingClientRect();
+    await glide(c, { x: c.x, y: r.top + r.height * .36 }, .8, () => at(() => setSplit((c.y - r.top) / r.height))); if (me !== run) return;
+    await wait(400);
+    dividerEl.classList.remove('drag');
+    say('Drop on the centre to switch projects like today. Close a side with ×.');
+    cursor.style.display = 'none';
+    await wait(3600); if (me !== run) return;
+    say('');
+  }
+  $('#demoBtn').addEventListener('click', demo);
+  addEventListener('resize', () => { if (drag) endDrag(false); });
+
+  /* live ticking for the "busy" terminals */
+  setInterval(() => {
+    $$('.tick').forEach(el => {
+      const m = el.textContent.match(/\((\d+)s · ↓ ([\d.]+)k/); if (!m) return;
+      el.textContent = `(${+m[1] + 1}s · ↓ ${(+m[2] + .03).toFixed(1)}k tokens)`;
+    });
+  }, 1000);
+
+  render();
+})();
+</script>
+</body>
+</html>

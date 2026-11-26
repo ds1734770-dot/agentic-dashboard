@@ -71,7 +71,6 @@
     { name: 'commit', hint: 'Commit all changes (the broker writes the message)', run: async () => { openPane('git'); try { await post(`/api/runs/${encodeURIComponent(state.runId)}/git/commit`, {}); } catch (err) { alert(err.message); } loadGit(); } },
     { name: 'test', hint: 'Run npm test in the Shell', run: () => { openPane('shell'); runCommand('npm test'); } },
     { name: 'stop', hint: 'Stop the team', run: () => stopRun() },
-    { name: 'export', hint: 'Download this conversation', run: () => $('thread-export').click() },
     { name: 'new', hint: 'Start a new task', both: true, run: () => $('new-run').click() },
   ];
 

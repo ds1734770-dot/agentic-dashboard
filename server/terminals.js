@@ -17,6 +17,7 @@ import { resolveProjectFolder } from './folders.js';
 const MAX_TERMINALS = 12;
 const MAX_BUFFER = 200_000; // chars of recent output replayed when you re-attach
 const EXITED_TTL_MS = 10 * 60_000;
+const QUIET_MS = 2000; // no output for this long = the terminal is idle (waiting for you)
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
 
 const KINDS = {
@@ -75,7 +76,15 @@ function sameOrigin(req) {
   try { return new URL(origin).host === req.headers.host; } catch { return false; }
 }
 
-const publicInfo = (s) => ({ id: s.id, kind: s.kind, title: s.title, cwd: s.cwd, createdAt: s.createdAt, exited: s.exited, exitCode: s.exitCode });
+/** `working`: printed output in the last QUIET_MS; `workingMs`: how long this stretch of work has lasted; `task`: the last prompt typed into it. */
+const publicInfo = (s) => {
+  const now = Date.now();
+  const working = !s.exited && s.lastOut > 0 && now - s.lastOut < QUIET_MS;
+  return {
+    id: s.id, kind: s.kind, title: s.title, cwd: s.cwd, createdAt: s.createdAt, exited: s.exited, exitCode: s.exitCode,
+    task: s.task, working, workingMs: working ? now - s.busySince : 0,
+  };
+};
 
 async function spawnSession({ kind, cwd, title }) {
   const def = KINDS[kind];
@@ -107,8 +116,12 @@ async function spawnSession({ kind, cwd, title }) {
     id: crypto.randomBytes(6).toString('hex'), kind, cwd: folder, createdAt: Date.now(),
     num, title: String(title || '').slice(0, 40) || `${def.label} ${num}`,
     proc, buffer: '', clients: new Set(), exited: false, exitCode: null, exitedAt: 0,
+    task: '', lastOut: 0, busySince: 0,
   };
   proc.onData((d) => {
+    const now = Date.now();
+    if (now - s.lastOut >= QUIET_MS) s.busySince = now; // a new stretch of work starts
+    s.lastOut = now;
     s.buffer += d;
     if (s.buffer.length > MAX_BUFFER) s.buffer = s.buffer.slice(-MAX_BUFFER);
     const msg = JSON.stringify({ t: 'out', d });
@@ -159,6 +172,7 @@ export function registerTerminals(app) {
     const s = sessions.get(req.params.id);
     if (!s) return res.status(404).json({ error: 'No such terminal.' });
     if (typeof req.body?.title === 'string' && req.body.title.trim()) s.title = req.body.title.trim().slice(0, 40);
+    if (typeof req.body?.task === 'string') s.task = req.body.task.replace(/\s+/g, ' ').trim().slice(0, 300);
     res.json(publicInfo(s));
   });
 

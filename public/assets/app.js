@@ -402,23 +402,10 @@ function setSidebar(open) {
   layout.classList.remove('peek');
   store.set('ad.sidebar', open);
 }
-$('side-close').addEventListener('click', () => setSidebar(false));
-$('rail-open').addEventListener('click', () => setSidebar(true));
+$('side-close').addEventListener('click', () => setSidebar(document.querySelector('.layout').classList.contains('side-collapsed')));
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); setSidebar(document.querySelector('.layout').classList.contains('side-collapsed')); }
 });
-// Collapsed: hovering the rail slides the sidebar over the page; leaving it (after a short grace) slides it back.
-(function () {
-  const layout = document.querySelector('.layout'), rail = $('rail'), side = document.querySelector('.sidebar');
-  let t = null;
-  const peek = (on) => { clearTimeout(t); if (!on) { t = setTimeout(() => layout.classList.remove('peek'), 250); return; } if (layout.classList.contains('side-collapsed')) layout.classList.add('peek'); };
-  // only the icons open the panel, not the empty strip of the rail below them
-  for (const b of rail.querySelectorAll('button')) { b.addEventListener('mouseenter', () => peek(true)); b.addEventListener('mouseleave', () => peek(false)); }
-  side.addEventListener('mouseenter', () => peek(true));
-  side.addEventListener('mouseleave', () => peek(false));
-  side.addEventListener('focusin', () => peek(true));
-  $('rail-new').addEventListener('click', () => { $('new-run').click(); layout.classList.remove('peek'); });
-})();
 setSidebar(store.get('ad.sidebar', true) !== false);
 
 // ============================================================ thread view
@@ -732,7 +719,6 @@ document.addEventListener('keydown', (e) => {
   if (!$('folder-modal').hidden || !$('sched-modal').hidden || document.querySelector('.compose-pop:not([hidden])')) return;
   stopRun();
 });
-$('thread-export').addEventListener('click', () => { if (state.runId) location.href = `/api/runs/${encodeURIComponent(state.runId)}/export`; });
 
 // ---- browser notifications (only while the tab is in the background)
 function notifyUser(ev) {

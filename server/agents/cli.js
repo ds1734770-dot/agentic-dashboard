@@ -174,15 +174,7 @@ export function claudeCliAgent({ bin, tools }) {
         }
       } else if (e.type === 'result') {
         finalText = e.result ?? '';
-        if (e.usage || e.total_cost_usd != null) {
-          const u = e.usage || {};
-          // Split the input so the usage report can show what is really new vs. re-read from the prompt cache.
-          meta.onInfo?.({
-            tokensIn: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), tokensOut: u.output_tokens || 0, cost: e.total_cost_usd,
-            fresh: u.input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0,
-            thinking: u.output_tokens_details?.thinking_tokens || 0, turns: e.num_turns || 0,
-          });
-        }
+        if (e.usage || e.total_cost_usd != null) meta.onInfo?.({ tokensIn: (e.usage?.input_tokens || 0) + (e.usage?.cache_read_input_tokens || 0) + (e.usage?.cache_creation_input_tokens || 0), tokensOut: e.usage?.output_tokens || 0, cost: e.total_cost_usd });
         if (e.is_error) finalError = e.result || 'Claude Code reported an error';
         term(e.is_error ? `✗ failed\n` : `✓ done in ${((e.duration_ms || 0) / 1000).toFixed(1)}s\n`);
       }
