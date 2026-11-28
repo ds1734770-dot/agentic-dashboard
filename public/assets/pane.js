@@ -3,7 +3,7 @@
 // helpers ($, el, api, post, state, store, labelOf, baseName). Agent output is inserted as text only.
 
 Object.assign(state, {
-  pane: { open: store.get('ad.pane.open', false), tab: store.get('ad.pane.tab', 'terminals'), autoOpened: false, userClosed: false, maximized: false, dock: 'right', sizes: store.get('ad.pane.sizes', {}), terminalView: 'terminal' },
+  pane: { open: store.get('ad.pane.open', false), tab: ['terminals', 'changes', 'files', 'git', 'preview'].includes(store.get('ad.pane.tab', 'terminals')) ? store.get('ad.pane.tab', 'terminals') : 'terminals', autoOpened: false, userClosed: false, maximized: false, dock: 'right', sizes: store.get('ad.pane.sizes2', {}), terminalView: 'terminal' },
   term: { els: new Map(), key: '' },
   diffs: new Map(), // "<runId>:<diffFile>" -> data | 'loading' | 'error'
   openDiffs: new Set(),
@@ -57,6 +57,10 @@ document.querySelectorAll('.tool').forEach((b) => b.addEventListener('click', ()
   if (state.pane.open && state.pane.tab === b.dataset.tab) closePane(); else { state.pane.userClosed = false; openPane(b.dataset.tab); }
 }));
 $('pane-close').addEventListener('click', closePane);
+// Team knowledge lives in the sidebar (Chat only), not in the top tool bar.
+$('team-link').addEventListener('click', () => {
+  if (state.pane.open && state.pane.tab === 'team') closePane(); else { state.pane.userClosed = false; openPane('team'); }
+});
 
 // The same splitter interaction as Cowork, shared by every task tool. Dimensions are
 // remembered per tool; viewport constraints never overwrite the user's preferred size.
@@ -73,7 +77,7 @@ function paneBounds() {
 }
 function preferredPaneSize() {
   const { below, rect } = paneBounds();
-  return state.pane.sizes[state.pane.tab]?.[below ? 'height' : 'width'] || (below ? rect.height * .46 : state.pane.tab === 'files' ? rect.width * .62 : state.pane.tab === 'terminals' ? 380 : rect.width * .48);
+  return state.pane.sizes[state.pane.tab]?.[below ? 'height' : 'width'] || (below ? rect.height * .46 : 380);
 }
 function applyPaneSize() {
   const { below, min, max } = paneBounds();
@@ -89,12 +93,12 @@ function sizePane(size) {
   const { below, min, max } = paneBounds();
   const prefs = state.pane.sizes[state.pane.tab] ||= {};
   prefs[below ? 'height' : 'width'] = paneClamp(size, min, max);
-  store.set('ad.pane.sizes', state.pane.sizes);
+  store.set('ad.pane.sizes2', state.pane.sizes);
   applyPaneSize();
 }
 function resetPaneSize() {
   delete state.pane.sizes[state.pane.tab];
-  store.set('ad.pane.sizes', state.pane.sizes);
+  store.set('ad.pane.sizes2', state.pane.sizes);
   applyPaneSize();
 }
 /** Pointer capture keeps dragging across terminal canvases and preview frames. */
@@ -152,6 +156,7 @@ function renderPane() {
   $('pane-folder').textContent = folder ? baseName(folder) : '';
   $('pane-folder').title = folder;
   applyPaneSize();
+  $('team-link').setAttribute('aria-pressed', String(open && tab === 'team'));
   document.querySelectorAll('.tool').forEach((b) => {
     const on = open && b.dataset.tab === tab;
     b.classList.toggle('active', on);

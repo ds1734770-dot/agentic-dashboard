@@ -1027,3 +1027,5 @@ body.tp-dragging, body.tp-dragging * { cursor: grabbing !important; user-select:
 .meta-note.live:empty { display: none; }
 .meta-note.live.ask { color: var(--warn); }
 .meta-note.live::before { content: none; }
+.space-terms .team-link { display: none; } /* Team knowledge is a Chat panel; Cowork (terminal space) doesn't show it */
+.team-link[aria-pressed="true"] { color: var(--text); background: var(--panel-2); }
