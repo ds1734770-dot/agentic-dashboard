@@ -27,7 +27,7 @@ A local-first app: a Node server on the user's own computer that runs the user's
 | One command to run | **Done.** `bin/delta.js` (`delta`, `delta scan`, `delta doctor`, `delta set-password`, `--version`). Opens the browser on start. |
 | Data in the install folder | **Fixed.** `~/.delta` for an installed copy (git checkout keeps using the project folder; `DELTA_HOME` overrides). |
 | Package contents | `files` limits the package to `bin`, `server`, `public`, `.env.example`, `README.md` (the `demos/` folder is 104 MB and stays out). |
-| `package.json` has `"private": true` | **Open, your decision.** Kept so nothing is published by accident. Remove it, pick a final package name, and add `repository`/`homepage` before `npm publish`. |
+| `package.json` has `"private": true` | Kept on purpose so nothing is published to npm by accident. The code is MIT-licensed on GitHub; remove `private` and pick a final package name before any `npm publish`. |
 | Native module (`node-pty`) | `delta doctor` checks it loads and prints the fix (Xcode tools / build-essential). Prebuilt binaries cover macOS and Linux x64/arm64 on current Node. **Open:** not tested on a clean machine, Linux, or Windows. |
 | Windows | **Open.** Agent discovery uses `PATH` plus Unix folders and `/Applications`; the shell terminal assumes `$SHELL`. Treat Windows as unsupported until tested. |
 | Installers / auto-update | **Open.** No signed `.dmg`/installer, no update check. A signed macOS app (Electron or Tauri wrapper) is the usual next step for non-developers. |

@@ -9,3 +9,6 @@ data/
 *.log
 .vscode/
 .idea/
+
+# 104 MB of design experiments kept on the author's computer only
+demos/delta-vintage/

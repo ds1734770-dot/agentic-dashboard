@@ -32,9 +32,10 @@
     ".env.example",
     "README.md",
     "CONTRIBUTING.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "LICENSE"
   ],
-  "license": "UNLICENSED",
+  "license": "MIT",
   "keywords": [
     "ai",
     "agents",

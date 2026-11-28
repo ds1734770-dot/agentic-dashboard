@@ -177,3 +177,7 @@ CI runs the tests on Linux and macOS (Node 20, 22, 24). See [CONTRIBUTING.md](CO
 - Antigravity has no public API, so Gemini stands in as a broker worker.
 - One account per install; there are no user roles. It is a personal tool, not a team server.
 - Not tested on Windows or on a clean machine other than the author's.
+
+## License
+
+[MIT](LICENSE). Use it, change it, share it. Note that the AI agents you connect (Claude Code, Codex, ...) have their own terms.
