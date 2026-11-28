@@ -3,7 +3,7 @@
 // helpers ($, el, api, post, state, store, labelOf, baseName). Agent output is inserted as text only.
 
 Object.assign(state, {
-  pane: { open: store.get('ad.pane.open', false), tab: store.get('ad.pane.tab', 'terminals'), autoOpened: false, userClosed: false },
+  pane: { open: store.get('ad.pane.open', false), tab: store.get('ad.pane.tab', 'terminals'), autoOpened: false, userClosed: false, maximized: false, dock: 'right', sizes: store.get('ad.pane.sizes', {}), terminalView: 'terminal' },
   term: { els: new Map(), key: '' },
   diffs: new Map(), // "<runId>:<diffFile>" -> data | 'loading' | 'error'
   openDiffs: new Set(),
@@ -15,7 +15,9 @@ const PANE_TITLES = { terminals: 'Terminals', changes: 'Changes', files: 'Files'
 
 // ------------------------------------------------------------------ open / close
 
-function openPane(tab) {
+function openPane(tab, { output = false } = {}) {
+  if (!(tab in PANE_TITLES)) return;
+  if (tab === 'terminals') state.pane.terminalView = output ? 'output' : 'terminal';
   state.pane.open = true;
   state.pane.tab = tab;
   store.set('ad.pane.open', true);
@@ -28,6 +30,7 @@ function openPane(tab) {
 }
 function closePane() {
   state.pane.open = false;
+  state.pane.maximized = false;
   state.pane.userClosed = true;
   store.set('ad.pane.open', false);
   renderPane();
@@ -36,12 +39,15 @@ function closePane() {
 function maybeAutoOpenPane() {
   if (state.pane.userClosed || state.pane.autoOpened) return;
   state.pane.autoOpened = true;
-  if (!state.pane.open || state.pane.tab !== 'terminals') openPane('terminals');
+  if (!state.pane.open) openPane('terminals', { output: true });
 }
 function resetPane() {
   state.term.els.clear();
   state.term.key = '';
   $('panel-terminals').replaceChildren();
+  state.pane.maximized = false;
+  state.pane.autoOpened = false;
+  state.pane.userClosed = false;
   state.files = newFilesState();
   delete $('panel-files').dataset.ready;
   state.openDiffs.clear();
@@ -52,12 +58,100 @@ document.querySelectorAll('.tool').forEach((b) => b.addEventListener('click', ()
 }));
 $('pane-close').addEventListener('click', closePane);
 
+// The same splitter interaction as Cowork, shared by every task tool. Dimensions are
+// remembered per tool; viewport constraints never overwrite the user's preferred size.
+const paneBody = $('pane').parentElement;
+const paneSplit = $('pane-split');
+const paneClamp = (n, min, max) => Math.max(min, Math.min(max, n));
+function paneBounds() {
+  const below = state.pane.dock === 'bottom';
+  const rect = paneBody.getBoundingClientRect();
+  const total = below ? rect.height : rect.width;
+  const min = Math.min(below ? 180 : 280, total * .55);
+  const max = Math.max(min, total - (below ? 150 : 300) - 10);
+  return { below, rect, min, max };
+}
+function preferredPaneSize() {
+  const { below, rect } = paneBounds();
+  return state.pane.sizes[state.pane.tab]?.[below ? 'height' : 'width'] || (below ? rect.height * .46 : state.pane.tab === 'files' ? rect.width * .62 : state.pane.tab === 'terminals' ? 380 : rect.width * .48);
+}
+function applyPaneSize() {
+  const { below, min, max } = paneBounds();
+  const size = Math.round(paneClamp(preferredPaneSize(), min, max));
+  paneBody.style.setProperty('--task-pane-size', `${size}px`);
+  paneSplit.setAttribute('aria-orientation', below ? 'horizontal' : 'vertical');
+  paneSplit.setAttribute('aria-valuemin', String(Math.round(min)));
+  paneSplit.setAttribute('aria-valuemax', String(Math.round(max)));
+  paneSplit.setAttribute('aria-valuenow', String(size));
+  paneSplit.setAttribute('aria-valuetext', `${size} pixels ${below ? 'high' : 'wide'}`);
+}
+function sizePane(size) {
+  const { below, min, max } = paneBounds();
+  const prefs = state.pane.sizes[state.pane.tab] ||= {};
+  prefs[below ? 'height' : 'width'] = paneClamp(size, min, max);
+  store.set('ad.pane.sizes', state.pane.sizes);
+  applyPaneSize();
+}
+function resetPaneSize() {
+  delete state.pane.sizes[state.pane.tab];
+  store.set('ad.pane.sizes', state.pane.sizes);
+  applyPaneSize();
+}
+/** Pointer capture keeps dragging across terminal canvases and preview frames. */
+function taskDivider(handle, { move, key, reset }) {
+  let pointer = null;
+  function finish(e) {
+    if (pointer === null || (e?.pointerId != null && e.pointerId !== pointer)) return;
+    const id = pointer; pointer = null;
+    handle.classList.remove('active');
+    paneBody.classList.remove('task-resizing');
+    if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+  }
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || pointer !== null) return;
+    e.preventDefault(); pointer = e.pointerId;
+    handle.focus(); handle.setPointerCapture(pointer);
+    handle.classList.add('active'); paneBody.classList.add('task-resizing');
+  });
+  handle.addEventListener('pointermove', (e) => { if (e.pointerId === pointer) move(e); });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.addEventListener(event, finish);
+  addEventListener('blur', () => finish());
+  handle.addEventListener('keydown', (e) => {
+    if (e.key === 'Home') { e.preventDefault(); reset(); }
+    else if (key(e.key, e.shiftKey ? 80 : 24)) e.preventDefault();
+  });
+  handle.addEventListener('dblclick', reset);
+}
+taskDivider(paneSplit, {
+  move: (e) => { const { below, rect } = paneBounds(); sizePane(below ? rect.bottom - e.clientY : rect.right - e.clientX); },
+  key: (k, step) => {
+    const { below } = paneBounds();
+    if (k !== (below ? 'ArrowUp' : 'ArrowLeft') && k !== (below ? 'ArrowDown' : 'ArrowRight')) return false;
+    sizePane(Number(paneSplit.getAttribute('aria-valuenow')) + (k === (below ? 'ArrowUp' : 'ArrowLeft') ? step : -step)); return true;
+  },
+  reset: resetPaneSize,
+});
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !state.pane.open || document.body.classList.contains('space-terms') || document.querySelector('.modal:not([hidden])')) return;
+  if (state.pane.maximized) { state.pane.maximized = false; renderPane(); }
+  else { closePane(); document.querySelector(`.tool[data-tab="${state.pane.tab}"]`)?.focus(); }
+});
+new ResizeObserver(applyPaneSize).observe(paneBody);
+
 function renderPane() {
   const { open, tab } = state.pane;
+  if (!(tab in PANE_TITLES)) { state.pane.tab = 'terminals'; return renderPane(); }
   $('pane').hidden = !open;
   document.querySelector('.layout').classList.toggle('pane-open', open);
   $('pane').classList.toggle('wide', open && tab === 'files');
   $('pane').classList.toggle('mid', open && (tab === 'shell' || tab === 'preview'));
+  paneBody.classList.toggle('task-pane-bottom', state.pane.dock === 'bottom');
+  paneBody.classList.toggle('task-pane-max', open && state.pane.maximized);
+  paneSplit.hidden = !open || state.pane.maximized;
+  const folder = state.meta?.folder || '';
+  $('pane-folder').textContent = folder ? baseName(folder) : '';
+  $('pane-folder').title = folder;
+  applyPaneSize();
   document.querySelectorAll('.tool').forEach((b) => {
     const on = open && b.dataset.tab === tab;
     b.classList.toggle('active', on);
@@ -72,6 +166,7 @@ function renderPane() {
   else if (tab === 'shell') renderShell();
   else if (tab === 'preview') renderPreview();
   else if (tab === 'project') renderProject();
+  else if (tab === 'team') renderTeam();
   else if (tab === 'files') {
     // Agents change files while they work: reload the listing when new changes were reported.
     const stamp = state.events.filter((e) => e.type === 'project_changes' || e.type === 'run_done').length;
@@ -173,6 +268,25 @@ function updateLane(section, lane) {
 
 function renderTerminals() {
   const root = $('panel-terminals');
+  if (!root.querySelector('.task-terminal-tabs')) {
+    const tabs = el('div', { className: 'task-terminal-tabs' });
+    tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Terminal view');
+    for (const [view, title] of [['terminal', 'Terminal'], ['output', 'Agent output']]) {
+      const button = el('button', { type: 'button', className: 'ws-text', onclick: () => { state.pane.terminalView = view; renderTerminals(); } }, title);
+      button.dataset.view = view; tabs.append(button);
+    }
+    root.replaceChildren(tabs, el('div', { className: 'task-terminal-body' }), el('div', { className: 'task-agent-output' }));
+    state.term.key = '';
+  }
+  const live = state.pane.terminalView === 'terminal';
+  root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.pane.terminalView)));
+  root.querySelector('.task-terminal-body').hidden = !live;
+  root.querySelector('.task-agent-output').hidden = live;
+  if (live) window.TaskTerminal.mount(root.querySelector('.task-terminal-body'));
+  else renderAgentOutput(root.querySelector('.task-agent-output'));
+}
+
+function renderAgentOutput(root) {
   if (!state.meta) {
     root.replaceChildren(el('p', { className: 'pane-empty' }, 'Start or open a task to see what each agent is running. The broker is on top, the agents below.'));
     state.term.key = '';
@@ -303,12 +417,13 @@ function newFilesState() {
 const changeStamp = () => state.events.filter((e) => e.type === 'project_changes' || e.type === 'run_done').length;
 
 async function loadDir(rel) {
+  const files = state.files;
   try {
     const data = await api(`${runApi('project')}?path=${encodeURIComponent(rel)}`);
-    state.files.dirs.set(rel, data.entries);
-    state.files.error = '';
+    files.dirs.set(rel, data.entries);
+    files.error = '';
   } catch (err) {
-    state.files.error = err.message;
+    files.error = err.message;
   }
 }
 /** (Re)load the root and every expanded folder, e.g. when the agents changed files. */
@@ -408,7 +523,37 @@ function renderFilesPanel() {
     filter.addEventListener('input', () => { state.files.filter = filter.value.trim(); if (state.files.filter) loadFlat(); renderTree(); });
     const refresh = el('button', { type: 'button', className: 'icon-btn ide-refresh', title: 'Reload files', 'aria-label': 'Reload files', onclick: loadFiles }, '↻');
     const tree = el('nav', { className: 'ide-tree', id: 'ide-tree', 'aria-label': 'Project files' });
-    root.append(viewer, el('div', { className: 'ide-side' }, el('div', { className: 'ide-side-head' }, filter, refresh), tree));
+    const split = el('div', { className: 'task-split task-file-split', tabIndex: 0, title: 'Drag to resize file list · arrow keys to adjust · double-click to reset' });
+    split.setAttribute('role', 'separator'); split.setAttribute('aria-label', 'Resize file list');
+    let sizes = store.get('ad.task-tree', { width: 220, height: 180 });
+    const bounds = () => {
+      const mobile = matchMedia('(max-width: 760px)').matches;
+      const rect = root.getBoundingClientRect();
+      const min = mobile ? 100 : 140;
+      return { mobile, rect, min, max: Math.max(min, (mobile ? rect.height : rect.width) * .6), dim: mobile ? 'height' : 'width' };
+    };
+    const apply = () => {
+      const { mobile, min, max, dim } = bounds();
+      const value = paneClamp(sizes[dim], min, max);
+      root.style.setProperty(`--task-tree-${mobile ? 'height' : 'size'}`, `${value}px`);
+      split.setAttribute('aria-orientation', mobile ? 'horizontal' : 'vertical');
+      split.setAttribute('aria-valuemin', String(Math.round(min))); split.setAttribute('aria-valuemax', String(Math.round(max))); split.setAttribute('aria-valuenow', String(Math.round(value)));
+    };
+    const setSize = (n) => { const { dim, min, max } = bounds(); sizes[dim] = paneClamp(n, min, max); store.set('ad.task-tree', sizes); apply(); };
+    taskDivider(split, {
+      move: (e) => { const { mobile, rect } = bounds(); setSize(mobile ? e.clientY - rect.top : rect.right - e.clientX); },
+      key: (k, step) => {
+        const { mobile, dim } = bounds();
+        const grow = mobile ? 'ArrowDown' : 'ArrowLeft'; const shrink = mobile ? 'ArrowUp' : 'ArrowRight';
+        if (k !== grow && k !== shrink) return false;
+        setSize(sizes[dim] + (k === grow ? step : -step)); return true;
+      },
+      reset: () => { sizes = { width: 220, height: 180 }; store.set('ad.task-tree', sizes); apply(); },
+    });
+    root.append(viewer, split, el('div', { className: 'ide-side' }, el('div', { className: 'ide-side-head' }, filter, refresh), tree));
+    // The panel is rebuilt when changing task, so disconnect its observer first.
+    root._treeObserver?.disconnect();
+    root._treeObserver = new ResizeObserver(apply); root._treeObserver.observe(root); apply();
     root.dataset.ready = '1';
   }
   renderViewer();
@@ -563,4 +708,5 @@ function renderTeam() {
 }
 
 // Keep the Team tab reasonably fresh when it is opened from the toolbar without a thread.
-renderPane();
+// tools.js defines the other renderers; restore panels after all scripts have loaded.
+document.addEventListener('DOMContentLoaded', renderPane, { once: true });

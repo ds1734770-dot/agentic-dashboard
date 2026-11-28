@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws';
 import { config, DATA_DIR, ROOT } from './config.js';
 import { authState, hasHookToken, isAuthed, loginHandler, logoutHandler, requireAuth, setupHandler, setupRequired } from './auth.js';
 import { loadScan, rescan } from './discovery.js';
+import { installJobs, startInstall, withInstallInfo } from './installer.js';
 import { buildAgents, pickBroker, publicAgentInfo } from './agents/index.js';
 import { createRun, rehydrateRun, sendMessage } from './broker.js';
 import { gitInfo, registerFeatures } from './features.js';
@@ -34,7 +35,7 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss:; frame-src 'self' http: https:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
   if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
@@ -47,7 +48,7 @@ app.use('/api', (req, res, next) => {
 });
 app.get('/healthz', (_req, res) => res.json({ ok: true, uptime: Math.round(process.uptime()) })); // for uptime checks; reveals nothing else
 const jsonSmall = express.json({ limit: '1mb' });
-const jsonBig = express.json({ limit: '9mb' }); // image uploads
+const jsonBig = express.json({ limit: '30mb' }); // file uploads (20 MB of file, base64-encoded)
 app.use((req, res, next) => (req.path === '/api/uploads' ? jsonBig : jsonSmall)(req, res, next));
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -99,10 +100,23 @@ app.get('/api/agents', requireAuth, (_req, res) => {
 // ---- agent discovery: every agent / open-model setup found on this computer
 const DISCOVERY_FILE = path.join(DATA_DIR, 'discovery.json');
 app.get('/api/discovery', requireAuth, async (_req, res) => {
-  res.json((await loadScan(DISCOVERY_FILE)) || (await rescan(DISCOVERY_FILE)));
+  res.json(withInstallInfo((await loadScan(DISCOVERY_FILE)) || (await rescan(DISCOVERY_FILE))));
 });
 app.post('/api/discovery/rescan', requireAuth, async (_req, res) => {
-  try { res.json(await rescan(DISCOVERY_FILE)); } catch (err) { res.status(500).json({ error: err.message }); }
+  try { res.json(withInstallInfo(await rescan(DISCOVERY_FILE))); } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// One-click install of a missing agent. The browser sends only the id; the command comes from the catalog (server/installer.js).
+app.get('/api/agents/install', requireAuth, (_req, res) => res.json({ jobs: installJobs() }));
+app.post('/api/agents/install', requireAuth, (req, res) => {
+  try {
+    const id = String(req.body?.id || '');
+    const job = startInstall(id, { onDone: async () => {
+      const scan = await rescan(DISCOVERY_FILE);
+      return [...scan.agents, ...scan.localServers].some((x) => x.id === id && x.installed);
+    } });
+    res.json({ job });
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });
 
 // ---- folder picker: lists sub-folders (inside your home folder only)

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after, before } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { WebSocket } from 'ws';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let child; let base; let home; let cookie = '';
@@ -41,6 +42,7 @@ test('security headers are present', async () => {
   assert.equal(h.get('x-content-type-options'), 'nosniff');
   assert.equal(h.get('x-frame-options'), 'SAMEORIGIN'); // same-origin only: the sign-in fly-through frames the real dashboard
   assert.match(h.get('content-security-policy'), /frame-ancestors 'self'/);
+  assert.match(h.get('content-security-policy'), /frame-src 'self' http: https:/); // project dev servers use their own port
 });
 
 test('setup rejects cross-site requests, weak passwords, and works once', async () => {
@@ -74,4 +76,31 @@ test('discovery returns the scan and no secrets', async () => {
 test('terminal kinds include whatever was found', async () => {
   const d = await (await call('/api/terminals')).json();
   assert.ok(d.kinds.some((k) => k.id === 'shell'));
+});
+
+test('task terminal opens in its project directory and replays output after reconnect', { timeout: 15000 }, async () => {
+  const folder = fs.realpathSync(ROOT);
+  const response = await call('/api/terminals', { method: 'POST', body: JSON.stringify({ kind: 'shell', cwd: folder, title: 'Task terminal' }) });
+  const terminal = await response.json();
+  assert.equal(response.status, 200, terminal.error);
+  assert.equal(terminal.cwd, folder);
+  const readTerminal = (command = '') => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${base.replace('http:', 'ws:')}/ws/term?id=${terminal.id}`, { headers: { cookie, origin: base } });
+    const timeout = setTimeout(() => { ws.close(); reject(new Error('Terminal output timed out')); }, 6000);
+    let output = '';
+    ws.on('open', () => {
+      ws.send(JSON.stringify({ t: 'size', c: 72, r: 18 }));
+      if (command) ws.send(JSON.stringify({ t: 'in', d: command }));
+    });
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(String(raw));
+      if (msg.t === 'out') output += msg.d;
+      if (output.includes(`DELTA_CWD:${folder}`)) { clearTimeout(timeout); ws.close(); resolve(output); }
+    });
+    ws.on('error', (err) => { clearTimeout(timeout); reject(err); });
+  });
+  try {
+    await readTerminal("printf '\\nDELTA_CWD:'; pwd\r");
+    await readTerminal();
+  } finally { await call(`/api/terminals/${terminal.id}`, { method: 'DELETE' }); }
 });

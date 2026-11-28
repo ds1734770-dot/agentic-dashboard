@@ -48,14 +48,14 @@
   };
   const setPerm = (value) => {
     const sel = state.runId ? $('reply-perm') : $('perm');
-    sel.value = value;
+    sel.value = value === 'readonly' ? 'plan' : value; // both boxes offer Plan / Auto / Bypass
     sel.dispatchEvent(new Event('change'));
   };
   const togglePlan = () => {
-    const cb = state.runId ? $('reply-plan') : $('plan-first');
-    cb.checked = !cb.checked;
-    cb.dispatchEvent(new Event('change'));
-    return cb.checked;
+    const sel = state.runId ? $('reply-perm') : $('perm'); // Plan mode is the "show the plan first" choice
+    sel.value = sel.value === 'plan' ? 'auto' : 'plan';
+    sel.dispatchEvent(new Event('change'));
+    return sel.value === 'plan';
   };
   const COMMANDS = [
     { name: 'plan', hint: 'Toggle “show plan and wait for my OK”', both: true, run: () => togglePlan() },
@@ -150,8 +150,27 @@
     box.addEventListener('keydown', (e) => onKey(e, id), true); // capture: runs before the Enter-to-send handler
     box.addEventListener('blur', () => setTimeout(closePop, 120));
     box.addEventListener('paste', (e) => {
-      const img = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
-      if (img) { e.preventDefault(); attach(id, img); }
+      const files = [...(e.clipboardData?.files || [])];
+      if (files.length) { e.preventDefault(); files.forEach((f) => attach(id, f)); }
+    });
+  }
+
+  // Drag files (photos, PDFs, anything) onto the new-task box or the reply box.
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  for (const [zoneId, boxId] of [['home', 'task'], ['thread', 'reply-text']]) {
+    const zone = $(zoneId);
+    let depth = 0;
+    const dock = () => zone.querySelector('.composer');
+    zone.addEventListener('dragenter', (e) => { if (hasFiles(e)) { depth++; dock()?.classList.add('drop-over'); } });
+    zone.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+    zone.addEventListener('dragleave', (e) => { if (hasFiles(e) && --depth <= 0) { depth = 0; dock()?.classList.remove('drop-over'); } });
+    zone.addEventListener('drop', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      dock()?.classList.remove('drop-over');
+      [...e.dataTransfer.files].forEach((f) => attach(boxId, f));
+      $(boxId).focus();
     });
   }
 
@@ -160,26 +179,26 @@
     const box = $(BOXES[id].chips);
     box.replaceChildren();
     attachments[id].forEach((a, i) => {
-      const chip = el('span', { className: `attach-chip${a.state === 'error' ? ' bad' : ''}`, title: a.error || a.name }, `🖼 ${a.name.length > 16 ? `${a.name.slice(0, 15)}…` : a.name}${a.state === 'up' ? ' …' : ''}`);
-      chip.append(el('button', { type: 'button', 'aria-label': 'Remove image', onclick: () => { attachments[id].splice(i, 1); drawChips(id); } }, '×'));
+      const chip = el('span', { className: `attach-chip${a.state === 'error' ? ' bad' : ''}`, title: a.error || a.name }, `${a.image ? '🖼' : '📎'} ${a.name.length > 16 ? `${a.name.slice(0, 15)}…` : a.name}${a.state === 'up' ? ' …' : ''}`);
+      chip.append(el('button', { type: 'button', 'aria-label': 'Remove attachment', onclick: () => { attachments[id].splice(i, 1); drawChips(id); } }, '×'));
       box.append(chip);
     });
   }
   async function attach(id, file) {
-    if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) { alert('Attach a PNG, JPG, GIF or WebP image.'); return; }
-    const item = { name: file.name || 'pasted-image', state: 'up', path: '' };
+    if (file.size > 20_000_000) { alert('That file is over 20 MB.'); return; }
+    const item = { name: file.name || 'pasted-image', state: 'up', path: '', image: /^image\//.test(file.type) };
     attachments[id].push(item);
     drawChips(id);
     try {
       const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-      item.path = (await post('/api/uploads', { data })).path;
+      item.path = (await post('/api/uploads', { data, name: file.name || '' })).path;
       item.state = 'ok';
     } catch (err) { item.state = 'error'; item.error = err.message; }
     drawChips(id);
   }
   document.querySelectorAll('[data-attach]').forEach((btn) => {
     const id = btn.dataset.attach;
-    const input = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, multiple: true });
+    const input = el('input', { type: 'file', hidden: true, multiple: true });
     input.addEventListener('change', () => { [...input.files].forEach((f) => attach(id, f)); input.value = ''; });
     btn.after(input);
     btn.addEventListener('click', () => input.click());
@@ -289,13 +308,13 @@
 
   // ---------------------------------------------------------------- API used by app.js
   window.Composer = {
-    /** The message to send: typed text plus "[Attached image: path]" lines. Empty string when there is nothing. */
+    /** The message to send: typed text plus "[Attached image|file: path]" lines. Empty string when there is nothing. */
     text(id) {
       const typed = $(id).value.trim();
       const files = attachments[id].filter((a) => a.state === 'ok');
-      if (attachments[id].some((a) => a.state === 'up')) throw new Error('Wait for the image to finish uploading.');
+      if (attachments[id].some((a) => a.state === 'up')) throw new Error('Wait for the attachment to finish uploading.');
       if (!typed && !files.length) return '';
-      return [typed || 'Please look at the attached image.', ...files.map((a) => `[Attached image: ${a.path}]`)].join('\n\n');
+      return [typed || (files.every((a) => a.image) ? 'Please look at the attached image.' : 'Please look at the attached file.'), ...files.map((a) => `[Attached ${a.image ? 'image' : 'file'}: ${a.path}]`)].join('\n\n');
     },
     sent(id) {
       if (active?.id === id) stopDictation();
@@ -305,7 +324,7 @@
       closePop();
     },
     remember(text) {
-      const t = text.replace(/\n\n\[Attached image: [^\]]+\]/g, '').trim();
+      const t = text.replace(/\n\n\[Attached (?:image|file): [^\]]+\]/g, '').trim();
       if (!t || t === history[0]) return;
       history = [t, ...history].slice(0, 50);
       store.set('ad.history', history);

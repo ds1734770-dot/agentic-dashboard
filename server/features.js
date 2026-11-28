@@ -183,16 +183,19 @@ export function registerFeatures(app, { getRun, runs, agents, startRun }) {
     res.json({ ok: true });
   }));
 
-  // ---------------------------------------------------------------- uploads (images for the agents)
-  const IMG = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+  // ---------------------------------------------------------------- uploads (images, PDFs and other files for the agents)
+  const BLOCKED_EXT = new Set(['exe', 'app', 'dmg', 'pkg', 'command', 'sh', 'bat', 'cmd', 'msi', 'scr', 'jar', 'dylib']);
   app.post('/api/uploads', requireAuth, guard(async (req, res) => {
-    const m = String(req.body?.data || '').match(/^data:(image\/[\w+.-]+);base64,([\s\S]+)$/);
-    const ext = m && IMG[m[1]];
-    if (!ext) return res.status(400).json({ error: 'Attach a PNG, JPG, GIF or WebP image.' });
+    const m = String(req.body?.data || '').match(/^data:([\w+.\/-]*)(?:;[^,]*)?;base64,([\s\S]+)$/);
+    if (!m) return res.status(400).json({ error: 'That file could not be read.' });
+    const name = String(req.body?.name || '');
+    const ext = (name.match(/\.([A-Za-z0-9]{1,8})$/)?.[1] || { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf' }[m[1]] || 'bin').toLowerCase();
+    if (BLOCKED_EXT.has(ext)) return res.status(400).json({ error: `.${ext} files can't be attached.` });
     const buf = Buffer.from(m[2], 'base64');
-    if (buf.length > 6_000_000) return res.status(413).json({ error: 'That image is over 6 MB.' });
+    if (buf.length > 20_000_000) return res.status(413).json({ error: 'That file is over 20 MB.' });
     await fs.mkdir(config.uploadsDir, { recursive: true });
-    const file = path.join(config.uploadsDir, `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}.${ext}`);
+    const stem = name.replace(/\.[^.]*$/, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    const file = path.join(config.uploadsDir, `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}${stem ? `-${stem}` : ''}.${ext}`);
     await fs.writeFile(file, buf);
     res.json({ path: file });
   }));

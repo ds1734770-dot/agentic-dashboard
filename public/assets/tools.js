@@ -167,7 +167,7 @@ async function fixWithTeam(r) {
   const tail = r.text.trim().split('\n').slice(-60).join('\n');
   const message = `The command \`${r.cmd}\` failed with exit code ${r.code}. Find the cause and fix it in the project, then say what you changed.\n\nOutput (last lines):\n\`\`\`\n${tail}\n\`\`\``;
   try {
-    await post(`${runBase()}/messages`, { message, mode: $('reply-perm').value === 'readonly' ? 'auto' : $('reply-perm').value });
+    await post(`${runBase()}/messages`, { message, mode: replyAccess().mode === 'readonly' ? 'auto' : replyAccess().mode });
     state.forceScroll = true;
     ensureSocket();
     openPane('terminals');

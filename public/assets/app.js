@@ -24,10 +24,10 @@ const state = {
   agents: [],
   selected: new Set(),
   broker: '',
-  folder: store.get('ad.folder', null),
+  folder: null, // a new task always starts with no folder: you pick one each time
   autoModels: store.get('ad.autoModels', true) !== false,
-  mode: store.get('ad.mode', 'auto'),
-  planFirst: store.get('ad.planFirst', false),
+  // Permission mode of a new task: 'plan' (show the plan, wait for OK), 'auto' (edit files) or 'full' (bypass permissions)
+  permMode: ['plan', 'auto', 'full'].includes(store.get('ad.permMode', '')) ? store.get('ad.permMode', '') : (store.get('ad.mode', 'auto') === 'full' ? 'full' : store.get('ad.planFirst', false) || store.get('ad.mode', 'auto') === 'readonly' ? 'plan' : 'auto'),
   worktree: false,
   search: '',
   showArchived: false,
@@ -115,22 +115,13 @@ function renderFolder() {
   $('folder-clear').hidden = !has;
 
   const note = $('folder-note');
-  const mode = $('mode-pill');
-  note.className = 'tab-note';
-  if (!has) {
-    note.textContent = 'Optional: pick a folder so agents work on real files';
-    mode.textContent = 'No folder: results stay in the run';
-    mode.className = 'mode';
-    return;
-  }
+  note.className = 'meta-note';
+  if (!has) { note.textContent = ''; return; }
   const chatOnly = state.agents.filter((a) => state.selected.has(a.id) && a.kind === 'api');
   const bits = [];
   if (state.folderIsGit === false) bits.push('not a git repo, so changes are hard to undo');
   if (chatOnly.length) bits.push(`${chatOnly.map((a) => labelOf(a.id)).join(', ')} can't edit files`);
   note.textContent = bits.join(' · ');
-  if (bits.length) note.classList.add('warn');
-  mode.textContent = 'Edits files in this folder';
-  mode.className = 'mode warn';
 }
 
 async function checkSavedFolder() {
@@ -147,13 +138,13 @@ async function checkSavedFolder() {
 
 function closePopover() {
   $('agents-pop').hidden = true;
-  $('agents-btn').setAttribute('aria-expanded', 'false');
+  $('team-btn').setAttribute('aria-expanded', 'false');
 }
-$('agents-btn').addEventListener('click', (e) => {
+$('team-btn').addEventListener('click', (e) => {
   e.stopPropagation();
   const open = $('agents-pop').hidden;
   $('agents-pop').hidden = !open;
-  $('agents-btn').setAttribute('aria-expanded', String(open));
+  $('team-btn').setAttribute('aria-expanded', String(open));
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('#agents-pop')) closePopover(); });
 
@@ -168,10 +159,8 @@ task.addEventListener('keydown', (e) => {
 });
 
 // What the agents may do, plan-first and worktree choices for a new task.
-$('perm').value = state.mode;
-$('perm').addEventListener('change', () => { state.mode = $('perm').value; store.set('ad.mode', state.mode); renderFolder(); });
-$('plan-first').checked = state.planFirst;
-$('plan-first').addEventListener('change', () => { state.planFirst = $('plan-first').checked; store.set('ad.planFirst', state.planFirst); });
+$('perm').value = state.permMode;
+$('perm').addEventListener('change', () => { state.permMode = $('perm').value; store.set('ad.permMode', state.permMode); });
 $('use-worktree').addEventListener('change', () => { state.worktree = $('use-worktree').checked; });
 const composeText = (id) => (window.Composer ? window.Composer.text(id) : $(id).value.trim());
 const composeDone = (id, text) => { $(id).value = ''; autoGrow($(id)); window.Composer?.sent(id); if (text) window.Composer?.remember(text); };
@@ -181,7 +170,7 @@ $('start').addEventListener('click', async () => {
   closePopover();
   try {
     const text = composeText('task');
-    const { id } = await post('/api/runs', { task: text, agents: [...state.selected], broker: state.broker, folder: state.folder, autoModels: state.autoModels, mode: state.mode, planFirst: state.planFirst, worktree: state.worktree && state.folderIsGit === true });
+    const { id } = await post('/api/runs', { task: text, agents: [...state.selected], broker: state.broker, folder: state.folder, autoModels: state.autoModels, mode: state.permMode === 'full' ? 'full' : 'auto', planFirst: state.permMode === 'plan', worktree: state.worktree && state.folderIsGit === true });
     composeDone('task', text);
     $('use-worktree').checked = false;
     state.worktree = false;
@@ -195,8 +184,13 @@ $('start').addEventListener('click', async () => {
 
 $('new-run').addEventListener('click', () => {
   closeSocket();
+  state.folder = null; // a fresh task: pick the folder again
+  state.folderIsGit = null;
+  renderFolder();
   state.runId = null;
   state.meta = null;
+  if (typeof resetPane === 'function') resetPane();
+  if (typeof renderPane === 'function') renderPane();
   $('home').hidden = false;
   $('thread').hidden = true;
   markActive();
@@ -258,21 +252,37 @@ function pickerRow(name, path) {
 
 function chooseFolder() {
   if (!state.pickerPath) return;
-  state.folder = state.pickerPath;
-  state.folderIsGit = state.pickerIsGit;
-  state.recent = [state.folder, ...state.recent.filter((p) => p !== state.folder)].slice(0, 6);
-  store.set('ad.folder', state.folder);
-  store.set('ad.recent', state.recent);
-  renderFolder();
+  useFolder(state.pickerPath, state.pickerIsGit);
   closePicker();
-  task.focus();
 }
 
-$('folder-btn').addEventListener('click', openPicker);
+// The regular macOS Finder window when Delta is open on this Mac; the in-page list on a phone or any other browser.
+function useFolder(path, isGit) {
+  state.folder = path;
+  state.folderIsGit = isGit;
+  state.recent = [path, ...state.recent.filter((p) => p !== path)].slice(0, 6);
+  store.set('ad.recent', state.recent);
+  renderFolder();
+  task.focus();
+}
+async function chooseFolderNative() {
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) { openPicker(); return; }
+  try {
+    const r = await post('/api/fs/pick', {});
+    if (r.cancelled) return;
+    if (r.path) {
+      let isGit = null;
+      try { isGit = (await api(`/api/fs/list?path=${encodeURIComponent(r.path)}`)).isGit; } catch { /* shown as unknown */ }
+      useFolder(r.path, isGit);
+      return;
+    }
+  } catch (err) { $('composer-error').textContent = err.message; return; }
+  openPicker(); // not available here, so use the in-page list
+}
+$('folder-btn').addEventListener('click', () => { $('composer-error').textContent = ''; chooseFolderNative(); });
 $('folder-clear').addEventListener('click', () => {
   state.folder = null;
   state.folderIsGit = null;
-  store.set('ad.folder', null);
   renderFolder();
 });
 $('picker-close').addEventListener('click', closePicker);
@@ -440,8 +450,7 @@ async function openRun(id) {
   state.meta = meta;
   state.events = events;
   state.fileView = null;
-  $('reply-perm').value = meta.mode || 'auto';
-  $('reply-plan').checked = Boolean(meta.planFirst);
+  showReplyAccess(meta);
   if (typeof resetPane === 'function') resetPane();
   $('home').hidden = true;
   $('thread').hidden = false;
@@ -476,13 +485,13 @@ function turnCtx() {
   return { brokerId: state.meta.broker, workerIds: state.meta.workers, labelOf };
 }
 
-/** The user's message; "[Attached image: path]" lines become small chips instead of raw paths. */
+/** The user's message; "[Attached image: path]" / "[Attached file: path]" lines become small chips instead of raw paths. */
 function buildBubble(message) {
   const bubble = el('div', { className: 'bubble' });
   const imgs = [];
-  const text = message.replace(/\n*\[Attached image: ([^\]]+)\]/g, (_, p) => { imgs.push(p); return ''; }).trim();
+  const text = message.replace(/\n*\[Attached (?:image|file): ([^\]]+)\]/g, (_, p) => { imgs.push(p); return ''; }).trim();
   if (text) bubble.append(text);
-  for (const p of imgs) bubble.append(el('span', { className: 'attach-chip static', title: p }, `🖼 ${baseName(p)}`));
+  for (const p of imgs) bubble.append(el('span', { className: 'attach-chip static', title: p }, `${/\.(png|jpe?g|gif|webp)$/i.test(p) ? '🖼' : '📎'} ${baseName(p)}`));
   return bubble;
 }
 
@@ -524,7 +533,7 @@ function buildTurn(t) {
       const panel = el('div', { className: 'team-panel' });
       if (d.approach) panel.append(el('p', { className: 'approach' }, d.approach));
       if (d.steps.length) panel.append(TeamStage.buildSteps(d, ctx));
-      panel.append(el('button', { type: 'button', className: 'link-btn', onclick: () => openPane('terminals') }, 'See what each agent is running'));
+      panel.append(el('button', { type: 'button', className: 'link-btn', onclick: () => openPane('terminals', { output: true }) }, 'See what each agent is running'));
       team.append(panel);
     }
   }
@@ -625,7 +634,7 @@ function render() {
 
   $('thread-title').textContent = state.meta.title || state.meta.task;
   const badge = $('thread-badge');
-  const bits = [state.meta.mode === 'readonly' ? 'Read-only' : state.meta.mode === 'full' ? 'Full access' : '', state.meta.branch ? `worktree ${state.meta.branch}` : ''].filter(Boolean);
+  const bits = [state.meta.branch ? `worktree ${state.meta.branch}` : ''].filter(Boolean); // the permission mode now lives in the reply box's dropdown
   badge.hidden = !bits.length;
   badge.textContent = bits.join(' · ');
   const shownFolder = state.meta.origin || state.meta.folder;
@@ -668,12 +677,24 @@ function renderDock(lastTurn) {
 
   const mode = $('reply-mode');
   mode.textContent = d.approval ? 'Approve the plan above, or type what to change' : waiting ? 'The broker is waiting for your answer' : busy ? 'The team is working' : '';
-  mode.className = `mode${waiting ? ' ask' : ''}`;
+  mode.className = `meta-note live${waiting ? ' ask' : ''}`;
   box.placeholder = waiting ? 'Answer the broker…' : busy ? 'The team is working. You can already write your next message.' : 'Ask a follow-up or give the team its next task…';
   $('reply-send').disabled = busy;
   $('reply-send').hidden = busy && !waiting;
   $('reply-stop').hidden = !(busy || waiting || d.approval);
   $('reply-send').title = waiting ? 'Send your answer (Enter)' : 'Send (Enter)';
+}
+
+// The reply box's permission choice (Plan / Auto / Bypass) as the server's two settings, and back again.
+function replyAccess() {
+  const v = $('reply-perm').value;
+  return { mode: v === 'full' ? 'full' : v === 'readonly' ? 'readonly' : 'auto', planFirst: v === 'plan' };
+}
+function showReplyAccess(meta) {
+  const sel = $('reply-perm');
+  sel.querySelector('option[value="readonly"]')?.remove();
+  if (meta.mode === 'readonly' && !meta.planFirst) sel.append(el('option', { value: 'readonly' }, 'Read-only')); // keep a read-only thread read-only
+  sel.value = meta.planFirst ? 'plan' : meta.mode === 'full' ? 'full' : meta.mode === 'readonly' ? 'readonly' : 'auto';
 }
 
 async function sendReply() {
@@ -697,9 +718,8 @@ async function sendReply() {
     else if (d.status === 'waiting') await post(`${base}/reply`, { answer: text });
     else {
       const once = window.Composer?.takeOnce?.();
-      await post(`${base}/messages`, { message: text, mode: $('reply-perm').value, planFirst: $('reply-plan').checked, ...(once ? { modeOnce: once } : {}) });
-      state.meta.mode = $('reply-perm').value;
-      state.meta.planFirst = $('reply-plan').checked;
+      await post(`${base}/messages`, { message: text, ...replyAccess(), ...(once ? { modeOnce: once } : {}) });
+      Object.assign(state.meta, replyAccess());
     }
     composeDone('reply-text', text);
     state.forceScroll = true;

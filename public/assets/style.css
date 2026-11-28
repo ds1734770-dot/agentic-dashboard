@@ -986,3 +986,44 @@ body.tp-dragging, body.tp-dragging * { cursor: grabbing !important; user-select:
 /* the focused project row's highlight covers the whole line (name, count and position glyph), not just the button */
 #tp-folders .tp-folder-line:has(> .tp-folder-row[aria-current="true"]) { background: var(--panel-2); border-radius: 10px; }
 #tp-folders .tp-folder-line > .tp-folder-row[aria-current="true"] { background: transparent; }
+
+/* ---- new-task box: one quiet input, plain-text choices underneath (no coloured warning bars) ---- */
+.home-composer { width: min(760px, 100%); }
+.composer.simple { padding: 10px 12px 10px 10px; border-radius: 20px; background: #1f1f1f; border-color: #2c2c2c; box-shadow: none; }
+.composer.simple:focus-within { border-color: #4b4b4b; }
+.simple-row { display: flex; align-items: center; gap: 8px; }
+.simple-row textarea { flex: 1; min-width: 0; min-height: 28px; max-height: 220px; padding: 5px 0; resize: none; line-height: 1.45; }
+.simple-row .plus { color: #bdbdbd; padding: 7px; border-radius: 50%; }
+.simple-row .plus:hover { background: #2c2c2c; color: #fff; }
+.simple-row .send { width: 32px; height: 32px; }
+.simple-meta { display: flex; align-items: center; gap: 2px; padding: 6px 6px 0; min-height: 34px; color: var(--muted); font-size: 13.5px; }
+.simple-meta .spacer { flex: 1; }
+.meta-item { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 0; color: #a9a9a9; padding: 5px 9px; border-radius: 8px; font-size: 13.5px; cursor: pointer; max-width: 260px; }
+.meta-item:hover, .meta-item[aria-expanded="true"] { background: #232323; color: #e6e6e6; }
+.meta-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta-item.has-folder { color: #e6e6e6; }
+.meta-item .chev { opacity: .6; flex: none; }
+.meta-select { position: relative; }
+.meta-select select { appearance: none; -webkit-appearance: none; background: transparent; border: 0; color: inherit; font: inherit; padding: 0; width: auto; cursor: pointer; outline: none; }
+.meta-select select option { background: #1c1c1c; color: #e6e6e6; }
+.meta-clear { background: transparent; border: 0; color: var(--muted); padding: 0 6px; font-size: 17px; line-height: 1; border-radius: 6px; margin-left: -4px; }
+.meta-clear:hover { color: var(--text); background: #232323; }
+.meta-note { color: #7d7d7d; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-left: 6px; }
+.home-composer .popover { left: auto; right: 8px; bottom: calc(100% + 6px); }
+@media (max-width: 760px) {
+  .simple-meta { flex-wrap: wrap; row-gap: 2px; }
+  .meta-note { display: none; }
+  .simple-row textarea, .meta-select select { font-size: 16px; }
+}
+.composer.drop-over { border-color: #8aa4ff; box-shadow: 0 0 0 3px rgba(138,164,255,.18); }
+
+/* dark, slim scrollbars everywhere (the default light ones showed up as a white bar next to the terminal panel) */
+:root { color-scheme: dark; }
+* { scrollbar-width: thin; scrollbar-color: #2c2c2c transparent; }
+.reply-dock .composer.simple { padding: 8px 10px 8px 8px; }
+.reply-dock .simple-row textarea { min-height: 28px; }
+.meta-item.static { cursor: default; color: #cfcfcf; }
+.meta-item.static:hover { background: transparent; color: #cfcfcf; }
+.meta-note.live:empty { display: none; }
+.meta-note.live.ask { color: var(--warn); }
+.meta-note.live::before { content: none; }

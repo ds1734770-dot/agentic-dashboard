@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/assets/crazy.css">
   <link rel="stylesheet" href="/assets/agents.css">
   <link rel="stylesheet" href="/assets/mobile.css">
+  <link rel="stylesheet" href="/assets/task-panels.css">
   <script src="/assets/enter.js"></script>
   <link rel="stylesheet" href="/vendor/xterm/css/xterm.css">
 </head>
@@ -33,7 +34,7 @@
     </div>
     <div class="tb-right">
             <nav class="tools" aria-label="Side panels">
-        <button type="button" class="tool" data-tab="terminals" title="Terminals: what each agent is running" aria-label="Terminals" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4"/><path d="M12 17h7"/></svg></button>
+        <button type="button" class="tool" data-tab="terminals" title="Terminal: open a shell in this task’s project folder, or view agent output" aria-label="Terminals" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4"/><path d="M12 17h7"/></svg></button>
         <button type="button" class="tool" data-tab="changes" title="Changes: what the agents changed" aria-label="Changes" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 8v6M9 11h6M9 16.5h6"/></svg></button>
         <button type="button" class="tool" data-tab="files" title="Files: browse the project folder" aria-label="Files" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
         <button type="button" class="tool" data-tab="team" title="Team: what the broker knows about its agents" aria-label="Team knowledge" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg></button>
@@ -97,30 +98,12 @@
           <h1>What should we build?</h1>
         </div>
 
-        <div class="composer-wrap">
-          <div class="composer-tabs">
-            <button id="folder-btn" class="tab" type="button" title="Choose the folder the agents will work in">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-              <span id="folder-label">Choose folder</span>
-            </button>
-            <span id="folder-note" class="tab-note"></span>
-            <button id="folder-clear" class="tab-clear" type="button" title="Don't use a folder" hidden aria-label="Clear folder">×</button>
-          </div>
-
-          <div class="composer">
-            <textarea id="task" rows="2" placeholder="Describe the task. The broker will plan it and lead your agents." aria-label="Task"></textarea>
-            <div class="composer-bar">
-              <button id="agents-btn" class="pill" type="button" aria-haspopup="true" aria-expanded="false">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2A5 5 0 0 1 21 19"/></svg>
-                <span id="agents-summary">Agents</span>
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-              </button>
-              <select id="perm" class="perm" aria-label="What agents may do to files" title="What the agents may do to your files">
-                <option value="auto">Edit files</option><option value="readonly">Read-only</option><option value="full">Full access</option></select>
-              <span id="mode-pill" class="mode"></span>
-              <span class="spacer"></span>
+        <div class="composer-wrap home-composer">
+          <div class="composer simple">
+            <div class="simple-row">
+              <button class="icon-btn tool-btn plus" data-attach="task" type="button" title="Attach images, PDFs or any file (or drag them in)" aria-label="Attach a file"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+              <textarea id="task" rows="1" placeholder="Describe a task or ask a question" aria-label="Task"></textarea>
               <div class="attach-chips" id="attach-chips-home"></div>
-              <button class="icon-btn tool-btn" data-attach="task" type="button" title="Attach an image" aria-label="Attach an image"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7L9.2 17.2a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/></svg></button>
               <button class="icon-btn tool-btn mic" data-mic="task" type="button" title="Dictate" aria-label="Dictate" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
               <button id="start" class="send" type="button" aria-label="Start co-work" title="Start (Enter)">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -132,10 +115,29 @@
               <div id="agents-list" class="agent-list"></div>
               <div class="pop-title">Broker (team lead)</div>
               <select id="broker" aria-label="Broker"></select>
-              <label class="auto-row"><input id="plan-first" type="checkbox"> <span>Show the plan and wait for my OK<small>Nothing is changed until you approve</small></span></label>
               <label class="auto-row"><input id="use-worktree" type="checkbox"> <span>Work in an isolated git worktree<small>Own branch, so your folder stays untouched (git folders only)</small></span></label>
               <label class="auto-row"><input id="auto-models" type="checkbox" checked> <span>Let the broker choose each agent's model and effort<small>Turn off to use each agent's own default</small></span></label>
             </div>
+          </div>
+
+          <div class="simple-meta">
+            <button id="folder-btn" class="meta-item" type="button" title="Choose the folder the agents will work in">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              <span id="folder-label">Choose folder</span>
+              <svg class="chev" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <button id="folder-clear" class="meta-clear" type="button" title="Don't use a folder" hidden aria-label="Clear folder">×</button>
+            <span id="folder-note" class="meta-note"></span>
+            <span class="spacer"></span>
+            <button id="team-btn" class="meta-item" type="button" aria-haspopup="true" aria-expanded="false">
+              <span id="agents-summary">Agents</span>
+              <svg class="chev" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <label class="meta-item meta-select" title="How much the agents may do without asking">
+              <select id="perm" aria-label="Permission mode">
+                <option value="plan">Plan mode</option><option value="auto">Auto mode</option><option value="full">Bypass permissions</option></select>
+              <svg class="chev" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </label>
           </div>
           <p id="composer-error" class="error" role="alert"></p>
         </div>
@@ -152,21 +154,12 @@
         <div id="turns" class="turns"></div>
 
         <div class="reply-dock">
-          <div class="composer-wrap">
-            <div class="composer-tabs">
-              <span id="reply-folder" class="tab static"></span>
-              <span id="reply-note" class="tab-note"></span>
-            </div>
-            <div class="composer">
-              <textarea id="reply-text" rows="1" aria-label="Message to the team"></textarea>
-              <div class="composer-bar">
-                <select id="reply-perm" class="perm" aria-label="What agents may do to files" title="What the agents may do to your files">
-                <option value="auto">Edit files</option><option value="readonly">Read-only</option><option value="full">Full access</option></select>
-                <label class="plan-chip" title="Show the plan and wait for your OK before changing anything"><input id="reply-plan" type="checkbox"> Plan first</label>
-                <span id="reply-mode" class="mode"></span>
-                <span class="spacer"></span>
+          <div class="composer-wrap home-composer">
+            <div class="composer simple">
+              <div class="simple-row">
+                <button class="icon-btn tool-btn plus" data-attach="reply-text" type="button" title="Attach images, PDFs or any file (or drag them in)" aria-label="Attach a file"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+                <textarea id="reply-text" rows="1" placeholder="Ask a follow-up or give the team its next task…" aria-label="Message to the team"></textarea>
                 <div class="attach-chips" id="attach-chips-reply"></div>
-                <button class="icon-btn tool-btn" data-attach="reply-text" type="button" title="Attach an image" aria-label="Attach an image"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7L9.2 17.2a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/></svg></button>
                 <button class="icon-btn tool-btn mic" data-mic="reply-text" type="button" title="Dictate" aria-label="Dictate" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
                 <button id="reply-stop" class="send stop" type="button" aria-label="Stop the team" title="Stop (Esc)" hidden>
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
@@ -175,6 +168,17 @@
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                 </button>
               </div>
+            </div>
+            <div class="simple-meta">
+              <span id="reply-folder" class="meta-item static"></span>
+              <span id="reply-note" class="meta-note"></span>
+              <span id="reply-mode" class="meta-note live"></span>
+              <span class="spacer"></span>
+              <label class="meta-item meta-select" title="How much the agents may do without asking">
+                <select id="reply-perm" aria-label="Permission mode">
+                  <option value="plan">Plan mode</option><option value="auto">Auto mode</option><option value="full">Bypass permissions</option></select>
+                <svg class="chev" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </label>
             </div>
             <p id="reply-error" class="error" role="alert"></p>
           </div>
@@ -236,10 +240,14 @@
       </section>
     </main>
 
+      <div id="pane-split" class="task-split" role="separator" tabindex="0" aria-label="Resize task panel" aria-controls="pane" title="Drag to resize · arrow keys to adjust · double-click to reset" hidden></div>
       <aside class="pane" id="pane" hidden aria-label="Details">
         <div class="pane-head">
           <h3 id="pane-title">Terminals</h3>
-          <button id="pane-close" class="icon-btn" type="button" aria-label="Close panel">×</button>
+          <span id="pane-folder" class="pane-folder"></span>
+          <div class="pane-actions">
+            <button id="pane-close" class="icon-btn" type="button" aria-label="Close panel">×</button>
+          </div>
         </div>
         <div class="pane-body">
           <section id="panel-terminals" class="panel"></section>
@@ -360,6 +368,7 @@
   <script src="/assets/md.js"></script>
   <script src="/assets/stage.js"></script>
   <script src="/assets/app.js"></script>
+  <script src="/assets/task-terminal.js"></script>
   <script src="/assets/pane.js"></script>
   <script src="/assets/tools.js"></script>
   <script src="/assets/composer.js"></script>
