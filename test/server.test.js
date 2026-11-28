@@ -79,7 +79,8 @@ test('terminal kinds include whatever was found', async () => {
 });
 
 test('task terminal opens in its project directory and replays output after reconnect', { timeout: 15000 }, async () => {
-  const folder = fs.realpathSync(ROOT);
+  // A project folder must be inside the home folder, wherever the repo was cloned, so use a throw-away one there.
+  const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), '.delta-term-test-')));
   const response = await call('/api/terminals', { method: 'POST', body: JSON.stringify({ kind: 'shell', cwd: folder, title: 'Task terminal' }) });
   const terminal = await response.json();
   assert.equal(response.status, 200, terminal.error);
@@ -102,5 +103,5 @@ test('task terminal opens in its project directory and replays output after reco
   try {
     await readTerminal("printf '\\nDELTA_CWD:'; pwd\r");
     await readTerminal();
-  } finally { await call(`/api/terminals/${terminal.id}`, { method: 'DELETE' }); }
+  } finally { await call(`/api/terminals/${terminal.id}`, { method: 'DELETE' }); fs.rmSync(folder, { recursive: true, force: true }); }
 });
