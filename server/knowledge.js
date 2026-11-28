@@ -10,9 +10,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { ROOT } from './config.js';
+import { DATA_DIR } from './config.js';
 
-const FILE = path.join(ROOT, 'data', 'knowledge.json');
+const FILE = path.join(DATA_DIR, 'knowledge.json');
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 // The broker may not pick an effort above this (xhigh and max burn tokens fastest). Change with MAX_EFFORT in .env.
 const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];

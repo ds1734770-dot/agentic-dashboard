@@ -17,8 +17,11 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap">
   <link rel="stylesheet" href="/assets/site/reactbits.css">
   <link rel="stylesheet" href="/assets/site/site.css">
+  <link rel="stylesheet" href="/assets/enter.css">
 </head>
 <body class="site">
+  <!-- The whole sign-in page is one layer: "Enter Delta" cuts a triangular window into it (enter.js) -->
+  <div class="login-layer" id="login-layer">
   <!-- React Bits: Grainient background -->
   <div class="signin-bg" id="grain" aria-hidden="true"></div>
 
@@ -90,7 +93,9 @@
     </section>
   </div>
 
-  <div class="welcome" id="welcome" aria-hidden="true">You're in. Let's ship.</div>
+  </div>
+  <script src="/assets/vendor/gsap.min.js"></script>
+  <script src="/assets/enter.js"></script>
   <script type="module" src="/assets/login.js"></script>
 </body>
 </html>

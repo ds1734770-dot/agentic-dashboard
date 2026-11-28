@@ -1,0 +1,177 @@
+/* ============================================================================================
+   Delta on a phone (<= 760px). Plain responsive layout: no desktop rule is changed, everything
+   here only applies on a narrow screen. Loaded after style.css so it wins on equal specificity.
+     - the sidebar becomes a slide-over drawer (hamburger in the top bar, tap outside to close)
+     - Cowork shows ONE terminal at a time, a project bar, a key bar (Esc, Tab, arrows, Ctrl+C) and a bottom nav
+     - dialogs (folder picker, agents, settings) become bottom sheets with thumb-sized rows
+   ============================================================================================ */
+#m-scrim, #m-proj, #m-keys, #m-nav { display: none; }
+
+/* ---------- sidebar: the project/task list scrolls on its own and the footer links always keep their place
+   (before, a long list shrank to nothing and its rows were drawn on top of Usage / Settings) ---------- */
+.sidebar > .side-space { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.sidebar > .side-space::-webkit-scrollbar { display: none; }
+.sidebar > .side-foot { flex: none; }
+
+/* ---------- folder picker, laid out like a Finder open panel: favorites, a path bar, folders with chevrons ---------- */
+:root { --pk-blue: #5eb4ff; }
+.pk-fav { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 4px; }
+.pk-fav::-webkit-scrollbar, .pk-crumbs::-webkit-scrollbar { display: none; }
+.pk-chip { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: #17171b; border: 1px solid #2a2a30; color: #d4d4d8; font-size: 13.5px; }
+.pk-chip svg { color: var(--pk-blue); }
+.pk-chip.recent svg { color: #9a9aa4; }
+.pk-chip.on { background: #26303c; border-color: #3b5470; color: #fff; }
+.pk-crumbs { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 6px 4px; border-radius: 10px; background: #0d0d10; border: 1px solid #1f1f25; }
+.pk-crumbs .pk-chev { flex: none; color: #5d5d66; }
+.pk-crumb { flex: none; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13.5px; white-space: nowrap; }
+.pk-crumb.last { color: #fff; font-weight: 650; }
+.picker-list li svg:first-child { color: var(--pk-blue); }
+.picker-list li.up svg:first-child { color: var(--muted); }
+.picker-list li .pk-chev { margin-left: auto; color: #55555e; flex: none; }
+.picker-list li.up { color: var(--muted); }
+.pk-goto { font-size: 13px; color: var(--muted); }
+.pk-goto summary { cursor: pointer; padding: 4px 2px; }
+.pk-goto .row-inline { margin-top: 6px; }
+#tp-picker-use { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+@media (max-width: 760px) {
+  :root { --m-top: env(safe-area-inset-top, 0px); --m-bot: env(safe-area-inset-bottom, 0px); }
+
+  /* the app is exactly as tall as what you can see (mobile.js keeps --app-h in step with the keyboard) */
+  html, body { height: var(--app-h, 100dvh); overflow: hidden; overscroll-behavior: none; }
+  body { position: fixed; inset: 0 auto auto 0; width: 100%; display: flex; flex-direction: column; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  button, .tp-task-row, .tp-folder-row, .picker-list li { touch-action: manipulation; }
+
+  /* ---------- top bar: menu + brand | Chat / Cowork | (Chat only) a scrolling row of panel tools ---------- */
+  .topbar { flex: none; height: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: calc(var(--m-top) + 8px) 12px 8px; }
+  .tb-left { flex: none; gap: 2px; }
+  .tb-brand { padding: 0 6px 0 2px; }
+  .tb-brand .brand-name { display: none; }
+  .topbar .side-toggle { width: 40px; height: 40px; display: inline-grid; place-items: center; padding: 0; border-radius: 12px; }
+  .topbar .space-switch.tb-switch { flex: 1; min-width: 0; display: flex; padding: 3px; border-radius: 13px; }
+  .topbar .space-switch.tb-switch button { flex: 1; min-height: 36px; padding: 0 10px; font-size: 14px; border-radius: 10px; }
+  .topbar .space-switch.tb-switch button span { display: inline; }
+  .tb-right { flex: 1 0 100%; order: 3; justify-content: flex-start; min-width: 0; }
+  .space-terms .tb-right, .tb-cowork { display: none !important; }
+  .tools { position: static; width: 100%; padding: 0; justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .tools::-webkit-scrollbar { display: none; }
+  .tool { flex: none; padding: 10px 12px; }
+
+  /* ---------- the page under the top bar ---------- */
+  .layout, .layout.side-collapsed { flex: 1; min-height: 0; height: auto; display: flex; flex-direction: column; padding: 0 6px max(6px, var(--m-bot)); column-gap: 0; }
+  .space-terms.layout, .layout.space-terms { padding-left: 0; padding-right: 0; padding-bottom: 0; }
+  .content { flex: 1; min-height: 0; height: auto; display: flex; flex-direction: column; border-radius: 16px; }
+  .space-terms .content { border-radius: 0; }
+  .body { flex: 1; min-height: 0; height: auto; }
+  .home { min-height: 0; padding-bottom: 24px; }
+  .thread { padding: 0 12px; }
+  .reply-dock { padding-bottom: 10px; }
+  .pane { z-index: 80; width: 100vw; padding-top: var(--m-top); }
+  .pane-head .icon-btn { top: calc(var(--m-top) + 8px); width: 40px; height: 40px; }
+
+  /* ---------- sidebar = drawer ---------- */
+  .sidebar, .layout.side-collapsed .sidebar {
+    display: flex !important; position: fixed; z-index: 70; top: 0; left: 0; bottom: 0; width: min(86vw, 340px); max-height: none; height: auto;
+    border-radius: 0 22px 22px 0; border-left: 0; padding: calc(var(--m-top) + 16px) 12px calc(var(--m-bot) + 14px);
+    opacity: 1; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 0 60px rgba(0, 0, 0, .55);
+    transform: none; visibility: visible; pointer-events: auto;
+    transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s;
+  }
+  .layout.side-collapsed .sidebar { transform: translateX(-106%); visibility: hidden; pointer-events: none; box-shadow: none; transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s .28s; }
+  #m-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(0, 0, 0, .58); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .22s ease; }
+  .layout:not(.side-collapsed) #m-scrim { opacity: 1; pointer-events: auto; }
+  .sidebar .new-run { min-height: 48px; font-size: 16px; }
+  .sidebar .side-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 4px; align-items: stretch; margin-top: 8px; padding-top: 8px; border-top: 1px solid #34343a; }
+  .sidebar .side-foot .link { min-height: 46px; font-size: 15px; justify-content: flex-start; text-align: left; white-space: nowrap; }
+  .sidebar .side-foot #usage-btn, .sidebar .side-foot #schedules-btn { grid-column: 1 / -1; }
+  .sidebar .side-foot [hidden] { display: none; }
+  .sidebar .run-search { font-size: 16px; padding: 10px 12px; }
+  .sidebar .tp-folder-row { min-height: 46px; font-size: 16px; }
+  .sidebar .tp-task-row { min-height: 44px; font-size: 14px; }
+  .sidebar .run-list li { min-height: 44px; }
+  .sidebar .row-more, .sidebar .tp-fmore, .sidebar .tp-fglyph, .sidebar .tp-split-hint { display: none !important; } /* drag-two-projects-side-by-side is a desktop thing */
+  .sidebar .run-list li .row-more { display: block !important; padding: 8px 10px; }
+
+  /* ---------- Cowork ---------- */
+  .terms-view { height: 100%; }
+  .tp-banner { padding: 8px 14px; }
+  #m-proj { display: flex; align-items: center; gap: 8px; flex: none; width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--chrome-line); border-radius: 0; background: var(--chrome); color: var(--text); font-size: 15px; font-weight: 600; text-align: left; }
+  #m-proj svg { flex: none; color: var(--muted); }
+  #m-proj .m-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #m-proj .m-path { flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; color: var(--muted); }
+  #m-proj.none { color: var(--muted); font-weight: 500; }
+
+  .ws { flex-direction: column; overflow: hidden !important; }
+  .ws-mid { flex: 1 1 0; min-width: 0; min-height: 0; }
+  .ws-split { display: none !important; }
+  #pane-term { min-height: 0; }
+  .ws-head { min-height: 48px; padding: 4px 8px; }
+  .tp-group[data-folder=""] .ws-head { display: none; } /* no project yet: nothing to tab between */
+  .ws-head .ws-icon[data-max], .ws-head .ws-icon[data-hide] { display: none; } /* maximize / hide a pane: desktop only */
+  .ws-tab { height: 36px; padding: 0 6px 0 12px; font-size: 14px; border-radius: 10px; max-width: 70vw; }
+  .ws-tab-x { width: 26px; height: 26px; font-size: 16px; }
+  .tp-menu .ws-icon, #br-new { width: 38px; height: 38px; }
+  .tp-menu .ws-icon svg { width: 18px; height: 18px; }
+  .tp-stage.tabs-mode .tp-tile { min-height: 0; }
+  .tp-body { padding: 4px 6px; }
+  .xterm-helper-textarea { font-size: 16px !important; } /* iOS zooms the page into a focused field smaller than 16px */
+  .ws-pane .tp-pop, .tp-pop { position: fixed !important; left: 10px !important; right: 10px !important; top: auto !important; bottom: calc(var(--m-bot) + 70px) !important; width: auto !important; max-width: none !important; border-radius: 16px; z-index: 90; }
+  .tp-teamdock { bottom: 18px; max-width: calc(100vw - 24px); }
+  .tp-add { width: 72px; height: 72px; opacity: .8; border-color: var(--line); border-radius: 22px; }
+
+  /* one pane at a time: Terminal or Files (the nav below switches) */
+  #terms-view[data-mpane="term"] #pane-files, #terms-view[data-mpane="term"] #pane-browser { display: none !important; }
+  #terms-view[data-mpane="files"] #ws-mid { display: none !important; }
+  #terms-view[data-mpane="files"] #pane-files { display: flex !important; flex: 1 1 0; max-width: none; min-width: 0; border-left: 0; }
+  #terms-view[data-mpane="files"] #m-keys { display: none; }
+  #pane-files .fl-body { flex-direction: column; }
+  #pane-files .fl-side { order: -1; flex: 0 0 40%; max-width: none; min-width: 0; border-left: 0; border-bottom: 1px solid var(--chrome-line); }
+  #pane-files .fl-editor { flex: 1 1 0; }
+  .fl-row { min-height: 38px; font-size: 14px; }
+  .fl-side input { font-size: 16px; }
+
+  /* the keys a phone keyboard lacks */
+  #m-keys { display: flex; flex: none; gap: 5px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; background: #0b0b0d; border-top: 1px solid var(--chrome-line); }
+  #m-keys::-webkit-scrollbar { display: none; }
+  #m-keys button { flex: 1 0 auto; min-width: 40px; height: 38px; padding: 0 8px; border-radius: 10px; background: #1a1a1f; border: 1px solid #2c2c33; color: #d4d4d8; font: 600 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; user-select: none; -webkit-user-select: none; }
+  #m-keys button:active { background: #2e2e36; color: #fff; }
+  #m-keys button.gap { margin-left: 4px; }
+  #m-nav { display: grid; grid-template-columns: repeat(2, 1fr); flex: none; background: var(--chrome); border-top: 1px solid var(--chrome-line); padding-bottom: var(--m-bot); }
+  #m-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: .01em; position: relative; }
+  #m-nav button svg { width: 22px; height: 22px; }
+  #m-nav button[aria-current="page"] { color: #fff; }
+  #m-nav button[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 2px; border-radius: 0 0 2px 2px; background: #fff; }
+
+  /* ---------- Chat: composer fits a phone ---------- */
+  .composer-wrap { width: 100%; max-width: none; padding: 0 10px; box-sizing: border-box; }
+  .composer-tabs .tab-note { display: none; }
+  .composer textarea, .run-search, .perm, .composer select { font-size: 16px; }
+  .composer-bar { flex-wrap: wrap; row-gap: 8px; column-gap: 6px; }
+  .composer-bar .pill, .composer-bar .perm, .plan-chip { white-space: nowrap; flex: none; }
+  .composer-bar .spacer { flex: 1 1 0; min-width: 0; }
+  .composer-bar .send, .composer-bar .tool-btn { flex: none; width: 42px; height: 42px; }
+  .composer-bar .send { margin-left: auto; }
+  .reply-dock .composer-wrap { padding: 0 6px; }
+
+  /* ---------- dialogs = bottom sheets ---------- */
+  .modal { place-items: end center; padding: 0; z-index: 100; }
+  .modal-card { width: 100%; max-width: none; max-height: 88dvh; border-radius: 22px 22px 0 0; border-bottom: 0; padding: 18px 16px calc(var(--m-bot) + 16px); overflow-y: auto; animation: m-sheet .26s cubic-bezier(.2, .8, .2, 1); }
+  .modal-card h2 { font-size: 18px; }
+  .modal-head .icon-btn { width: 40px; height: 40px; font-size: 22px; }
+  .modal input, .modal select, .modal textarea { font-size: 16px; }
+  .row-inline { display: flex; gap: 8px; }
+  .row-inline input { flex: 1; min-width: 0; min-height: 44px; }
+  .row-inline button, .modal-foot button { min-height: 44px; padding: 0 16px; }
+  .modal-foot { position: sticky; bottom: calc(-1 * (var(--m-bot) + 16px)); margin: 0 -16px calc(-1 * (var(--m-bot) + 16px)); padding: 10px 16px calc(var(--m-bot) + 12px); background: var(--panel); border-top: 1px solid var(--line); }
+  .modal-foot .primary { flex: 1; }
+  .picker-list { flex: 1; min-height: 200px; max-height: none; }
+  .pk-chip { padding: 9px 14px; font-size: 15px; }
+  .pk-crumb { padding: 8px 10px; font-size: 15px; }
+  .pk-goto summary { padding: 10px 2px; }
+  .picker-list li { min-height: 52px; padding: 0 12px; font-size: 17px; }
+  .picker-list li svg { width: 20px; height: 20px; }
+  .tp-pick { min-height: 52px; font-size: 16px; }
+}
+@keyframes m-sheet { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .modal-card { animation: none !important; } #m-scrim, .sidebar { transition: none !important; } }

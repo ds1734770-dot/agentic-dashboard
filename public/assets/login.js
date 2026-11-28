@@ -44,6 +44,20 @@ peek.addEventListener('click', () => {
   pw.focus();
 });
 
+/* ---------- first run: no password exists yet, so this same form creates it */
+let setup = false;
+const titleEl = document.getElementById('title');
+fetch('/api/auth/state').then((r) => r.json()).then((st) => {
+  if (!st.setupRequired) return;
+  setup = true;
+  titleEl.textContent = 'Create your password';
+  label.textContent = 'Create & enter';
+  pw.autocomplete = 'new-password';
+  pw.placeholder = ' ';
+  form.querySelector('input[name=username]').value = st.user || 'admin';
+  pw.focus();
+}).catch(() => {});
+
 /* ---------- sign in */
 const fail = (message) => {
   error.textContent = message;
@@ -65,7 +79,7 @@ form.addEventListener('submit', async (e) => {
   submit.classList.add('busy');
   label.textContent = 'Checking…';
   try {
-    const res = await fetch('/api/login', {
+    const res = await fetch(setup ? '/api/setup' : '/api/login', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(data),
@@ -74,12 +88,12 @@ form.addEventListener('submit', async (e) => {
       submit.classList.remove('busy');
       submit.classList.add('ok');
       label.textContent = 'You\'re in';
-      const r = submit.getBoundingClientRect();
-      const welcome = document.getElementById('welcome');
-      welcome.style.setProperty('--wx', `${r.left + r.width / 2}px`);
-      welcome.style.setProperty('--wy', `${r.top + r.height / 2}px`);
-      welcome.classList.add('go');
-      setTimeout(() => { location.href = '/'; }, reduced ? 0 : 900);
+      // The Delta logo flies out of the corner and the dashboard opens through it (enter.js), then we go there.
+      const go = () => { location.href = '/'; };
+      if (reduced || !window.DeltaEnter) { go(); return; }
+      // Warm the cache while the animation plays so the dashboard is ready when we arrive.
+      ['/', '/assets/style.css', '/assets/app.js', '/assets/terminals.js', '/assets/workspace.js'].forEach((u) => fetch(u, { credentials: 'same-origin' }).catch(() => {}));
+      window.DeltaEnter.play({ mark: document.querySelector('.signin-story .brand-mark'), layer: document.getElementById('login-layer'), onDone: go });
       return;
     }
     fail((await res.json().catch(() => ({}))).error || 'Sign in failed');
@@ -88,5 +102,5 @@ form.addEventListener('submit', async (e) => {
   }
   submit.disabled = false;
   submit.classList.remove('busy');
-  label.textContent = 'Enter Delta';
+  label.textContent = setup ? 'Create & enter' : 'Enter Delta';
 });

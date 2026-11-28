@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delta: "Enter Delta" logo fly-through (demo)</title>
+<meta name="theme-color" content="#08070c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap">
+<style>
+/* Standalone review demo. Nothing in public/ or server/ is touched.
+   Sign-in look = public/login.html + public/assets/site/site.css (same tokens).
+   Dashboard underneath = a lightweight stand-in for public/app.html. */
+:root{
+  --lime:#d4ff3a; --pink:#ff5bd8; --cyan:#3ee6ff; --ink:#f6f4f9; --dim:#f6f4f980; --copy:#f6f4f9b3;
+  --font:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif; --display:"Bricolage Grotesque","Geist",sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,monospace;
+  --ease:cubic-bezier(.23,1,.32,1);
+  /* dashboard tokens (public/assets/style.css) */
+  --bg:#000; --panel:#0a0a0a; --line:#1c1c1c; --text:#e6e6e8; --muted:#86868c; --accent:#b9bcc6; --chrome-line:#2b2b30;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{font:15px/1.5 var(--font);color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+svg{flex:none}
+
+/* ============================== DASHBOARD (stand-in, sits underneath) */
+#dash{position:fixed;inset:0;z-index:1;background:var(--bg);color:var(--text);display:grid;grid-template-rows:44px 1fr;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;transform-origin:50% 50%;will-change:transform,opacity}
+.d-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 12px;border-bottom:1px solid #141414}
+.d-brand{display:inline-flex;align-items:center;gap:8px;font-weight:650;font-size:14.5px;padding:0 6px}
+.d-brand svg{color:var(--accent)}
+.d-switch{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:#111114;border:1px solid var(--chrome-line)}
+.d-switch span{padding:4px 14px;border-radius:8px;color:var(--muted);font-size:13px}
+.d-switch span.on{background:rgba(255,255,255,.12);color:var(--text)}
+.d-tools{justify-self:end;display:flex;gap:14px;color:var(--muted)}
+.d-tools i{width:16px;height:16px;border:1.5px solid currentColor;border-radius:5px;opacity:.7}
+.d-body{display:grid;grid-template-columns:272px 1fr;min-height:0}
+.d-side{background:#050505;border-right:1px solid #141414;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.d-new{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0b0b0b;font-weight:550}
+.d-search{height:36px;border-radius:10px;border:1px solid var(--line);background:#000;padding:8px 12px;color:var(--muted);font-size:14px}
+.d-group{margin-top:8px;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#5d5d63;padding:0 6px}
+.d-task{padding:8px 10px;border-radius:9px;color:#c9c9ce;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d-task.on{background:rgba(255,255,255,.07);color:#fff}
+.d-task small{display:block;color:var(--muted);font-size:12px}
+.d-foot{margin-top:auto;display:grid;gap:2px;color:var(--muted);font-size:13.5px}
+.d-foot span{padding:6px 8px}
+.d-main{display:grid;place-items:center;padding:24px;min-width:0}
+.d-hero{width:min(760px,100%);display:grid;gap:22px}
+.d-hero h2{margin:0;font:500 clamp(28px,3.2vw,42px)/1.05 var(--display);letter-spacing:-.035em;text-align:center;color:#f2f2f4}
+.d-box{border:1px solid var(--chrome-line);border-radius:18px;background:#0a0a0a;padding:16px 18px;display:grid;gap:34px}
+.d-box p{margin:0;color:#6c6c72}
+.d-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.d-chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:99px;border:1px solid var(--line);font-size:12.5px;color:#b9b9bf}
+.d-chip i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.d-send{margin-left:auto;width:34px;height:34px;border-radius:50%;background:#dcdde2;color:#0a0a0a;display:grid;place-items:center;font-weight:700}
+
+/* ============================== SIGN-IN (clip-path is cut into a triangle during the animation) */
+#login{position:fixed;inset:0;z-index:2;background:#0a0612;overflow:hidden}
+.blob{position:absolute;border-radius:50%;will-change:transform}
+.b1{width:90vmax;height:90vmax;left:-30vmax;top:-20vmax;background:radial-gradient(closest-side,#4a22d8 0%,#4a22d800 70%)}
+.b2{width:70vmax;height:70vmax;left:18vw;top:-24vmax;background:radial-gradient(closest-side,#ff5bd8e6 0%,#ff5bd800 70%)}
+.b3{width:80vmax;height:80vmax;right:-34vmax;top:-30vmax;background:radial-gradient(closest-side,#d4ff3af2 0%,#d4ff3a00 68%)}
+.b4{width:80vmax;height:80vmax;left:28vw;bottom:-46vmax;background:radial-gradient(closest-side,#3b1fd0 0%,#3b1fd000 70%)}
+.b5{width:60vmax;height:60vmax;right:-20vmax;bottom:-30vmax;background:radial-gradient(closest-side,#7c4dffb0 0%,#7c4dff00 70%)}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,#07060ab3 0%,#07060a33 50%,#07060a59 100%)}
+.grain{position:absolute;inset:-50%;opacity:.16;mix-blend-mode:overlay;pointer-events:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");animation:grain 1s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+
+.signin{position:relative;z-index:2;min-height:100svh;display:grid;grid-template-columns:1.1fr .9fr}
+.story{padding:36px 56px;display:flex;flex-direction:column;justify-content:space-between;gap:40px}
+.brand{display:inline-flex;align-items:center;gap:10px;font:650 20px var(--font);letter-spacing:-.02em;width:max-content}
+.brand-mark{width:22px;height:22px;color:var(--lime)}
+.story h1{margin:0;font:500 clamp(44px,6.2vw,92px)/.95 var(--display);letter-spacing:-.042em;max-width:12ch}
+.lede{color:var(--copy);max-width:46ch;margin:22px 0 0}
+.squad{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 9px;border-radius:99px;background:#07060a88;border:1px solid #ffffff18;font:500 13px var(--font);backdrop-filter:blur(16px)}
+.chip i{width:12px;height:12px;border-radius:3px;background:var(--c);box-shadow:0 0 8px var(--c);opacity:.9}
+.foot{display:flex;gap:18px;color:var(--dim);font-size:13px}
+.panel{display:grid;place-items:center;padding:30px 24px}
+.card{width:min(420px,100%);border-radius:28px;background:#0d0b12e6;backdrop-filter:blur(28px) saturate(1.3);border:1px solid #ffffff1c;box-shadow:0 0 0 1px #d4ff3a14,0 30px 80px -30px #000}
+.card-in{padding:34px 30px 28px;display:grid;gap:18px}
+.status{justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:99px;background:#d4ff3a14;color:var(--lime);font:500 11.5px var(--mono)}
+.card h2{margin:8px 0 0;font:500 34px/1.05 var(--display);letter-spacing:-.035em}
+.card .sub{margin:6px 0 0;color:var(--copy);font-size:14.5px}
+.field{position:relative;display:block}
+.field input{width:100%;height:58px;padding:22px 16px 6px;border-radius:14px;border:1px solid #ffffff17;background:#ffffff08;color:var(--ink);font:500 15.5px var(--font);outline:none;transition:border-color .2s var(--ease),background .2s var(--ease),box-shadow .2s var(--ease)}
+.field input:focus{border-color:#d4ff3a99;background:#d4ff3a08;box-shadow:0 0 0 4px #d4ff3a1a}
+.field span{position:absolute;left:17px;top:9px;font-size:11.5px;color:var(--dim);pointer-events:none}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 26px;border-radius:16px;font:600 16px var(--font);letter-spacing:-.01em;color:#0b0a10;background:var(--lime);box-shadow:inset 0 1px 0 #ffffff8c,0 10px 40px -10px #d4ff3a99;transition:transform .12s var(--ease),filter .15s var(--ease),box-shadow .3s var(--ease)}
+.btn:hover{filter:brightness(1.06);box-shadow:inset 0 1px 0 #ffffff8c,0 14px 50px -8px #d4ff3acc}
+.btn:active{transform:scale(.97)}
+.btn svg{transition:transform .2s var(--ease)}
+.btn:hover svg{transform:translateX(3px)}
+.meta{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:12.5px}
+.meta u{color:var(--ink);text-underline-offset:3px}
+kbd{font:500 11px var(--mono);padding:2px 6px;border-radius:5px;border:1px solid #ffffff22;background:#ffffff0d}
+
+/* ============================== FLY-THROUGH LAYERS */
+#streaks,#fx{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+#fx{z-index:6}
+#bloom{position:fixed;left:0;top:0;z-index:4;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(closest-side,#d4ff3acc 0%,#d4ff3a55 35%,#ff5bd822 62%,#0000 100%);will-change:transform,opacity}
+
+/* ============================== REVIEW CONTROLS (not part of the design) */
+#ctl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:6px;padding:6px;border-radius:14px;background:#0b0b0fd9;border:1px solid #ffffff1f;backdrop-filter:blur(14px);font:500 12.5px var(--font);color:#d8d8de;opacity:.92}
+#ctl .tag{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--lime);padding:0 8px}
+#ctl button{height:30px;padding:0 12px;border-radius:9px;border:1px solid #ffffff1f;background:#ffffff0a;color:#e8e8ee;transition:background .15s}
+#ctl button:hover{background:#ffffff1c}
+#ctl button[aria-pressed="true"]{background:var(--lime);color:#0b0a10;border-color:var(--lime)}
+#ctl kbd{margin-left:3px}
+
+@media (max-width:900px){.signin{grid-template-columns:1fr}.story{padding:24px}.d-body{grid-template-columns:1fr}.d-side{display:none}.foot{display:none}}
+@media (prefers-reduced-motion:reduce){.grain{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- ================= the dashboard waiting underneath ================= -->
+<div id="dash" aria-hidden="true">
+  <div class="d-top">
+    <span class="d-brand" id="dBrand"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6 15.7M13 7.3l5 8.4M7.5 18h9"/></svg>Delta</span>
+    <div class="d-switch"><span class="on">Chat</span><span>Cowork</span></div>
+    <div class="d-tools"><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="d-body">
+    <aside class="d-side">
+      <div class="d-new">＋ New task</div>
+      <div class="d-search">Search tasks…</div>
+      <div class="d-group">agentic dashboard</div>
+      <div class="d-task on">Workspace panes<small>Claude Code · Codex</small></div>
+      <div class="d-task">Fix login flicker<small>Codex</small></div>
+      <div class="d-task">Todo CLI with tests<small>Claude Code · Codex</small></div>
+      <div class="d-group">delta-bench</div>
+      <div class="d-task">Benchmark: solo vs team</div>
+      <div class="d-foot"><span>⏱ Schedules</span><span>🔔 Notifications</span><span>⚙︎ Settings</span><span>Sign out</span></div>
+    </aside>
+    <main class="d-main">
+      <div class="d-hero">
+        <h2>What should the team ship?</h2>
+        <div class="d-box">
+          <p>Give the broker a task…</p>
+          <div class="d-row">
+            <span class="d-chip" style="--c:#d4ff3a"><i></i>Broker</span>
+            <span class="d-chip" style="--c:#ff8a3d"><i></i>Claude Code</span>
+            <span class="d-chip" style="--c:#3ee6ff"><i></i>Codex</span>
+            <span class="d-send">↑</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ================= sign-in (becomes the "door" the logo flies through) ================= -->
+<div id="login">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div><div class="blob b5"></div>
+  <div class="shade"></div><div class="grain"></div>
+
+  <div class="signin">
+    <section class="story">
+      <a class="brand" id="brand" href="#" onclick="return false"><svg class="brand-mark" id="brandMark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6 15.7M13 7.3l5 8.4M7.5 18h9"/></svg><span>Delta</span></a>
+      <div class="story-mid">
+        <h1>Back to mission control.</h1>
+        <p class="lede">Your squad kept the lights on. Sign in and tell the broker what we're shipping today.</p>
+        <div class="squad">
+          <span class="chip" style="--c:#d4ff3a"><i></i>Broker</span>
+          <span class="chip" style="--c:#ff8a3d"><i></i>Claude Code</span>
+          <span class="chip" style="--c:#3ee6ff"><i></i>Codex</span>
+          <span class="chip" style="--c:#a78bfa"><i></i>Gemini</span>
+          <span class="chip" style="--c:#ff5bd8"><i></i>Kimi</span>
+        </div>
+      </div>
+      <div class="foot"><span>← The platform</span><span>Local-first · runs on 127.0.0.1</span></div>
+    </section>
+    <section class="panel">
+      <form class="card" id="form" novalidate>
+        <div class="card-in">
+          <div><span class="status">● Good morning · broker online</span><h2>Welcome back.</h2><p class="sub">Lead your team of agents.</p></div>
+          <label class="field"><input value="admin" autocomplete="off" spellcheck="false"><span>Username</span></label>
+          <label class="field"><input type="password" value="••••••••" autocomplete="off"><span>Password</span></label>
+          <button type="submit" class="btn" id="submit"><span class="label">Enter Delta</span>
+            <svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="meta"><span>Press <kbd>↵</kbd> to sign in</span><u>What's Delta?</u></div>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+
+<!-- ================= the flying logo ================= -->
+<div id="bloom"></div>
+<canvas id="streaks"></canvas>
+<svg id="fx" aria-hidden="true">
+  <g id="ghosts"></g>
+  <g id="main">
+    <g id="halos"></g>
+    <polygon id="body" fill="none" stroke="#d4ff3a" stroke-linejoin="round"/>
+    <polygon id="core" fill="none" stroke="#f4ffc2" stroke-linejoin="round"/>
+  </g>
+</svg>
+
+<div id="ctl">
+  <span class="tag">Demo</span>
+  <button id="replay" type="button">Replay <kbd>R</kbd></button>
+  <button id="slow" type="button" aria-pressed="false">Slow-mo <kbd>S</kbd></button>
+  <button id="skip" type="button">Skip <kbd>Esc</kbd></button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<script>
+/* =====================================================================
+   "Enter Delta" logo fly-through
+   1. Click: the form lets go, the Delta mark in the top-left ignites (neon glow).
+   2. The mark leaves its corner as a solid triangle: it SPINS, GROWS and glows while
+      it travels to the middle of the screen, trailing echoes and light streaks.
+   3. The triangle's inside is a window onto the dashboard. As the triangle grows
+      past the screen the dashboard fills the view, and the logo lands in its own corner.
+   Motion: GSAP timeline (spin power3.out, zoom power1.in on an exponential scale,
+   travel power3.inOut). Glow = layered strokes (Neon Logo idea), streaks = Hyperspeed /
+   Light Tunnel idea, echoes = tunnel depth.  No bounce, transform/opacity/clip only.
+   ===================================================================== */
+const $ = (s) => document.querySelector(s);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const login = $('#login'), dash = $('#dash'), fx = $('#fx'), bloom = $('#bloom');
+const cv = $('#streaks'), ctx = cv.getContext('2d');
+const P = { body: $('#body'), core: $('#core') };
+// Neon glow = stacked, ever wider and fainter strokes of the same triangle (widths in multiples of the stroke).
+const HALOS = [[1.22, 0.30, '#d4ff3a'], [1.5, 0.22, '#d4ff3a'], [1.85, 0.15, '#d4ff3a'], [2.3, 0.10, '#e6ff6a'], [2.9, 0.07, '#ff5bd8'], [3.7, 0.045, '#ff5bd8']];
+const haloEls = HALOS.map(([, , c]) => {
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  p.setAttribute('fill', 'none'); p.setAttribute('stroke', c); p.setAttribute('stroke-linejoin', 'round');
+  $('#halos').append(p); return p;
+});
+const ghostEls = [];
+const GHOST_LAGS = [0.05, 0.1, 0.16, 0.23, 0.31];
+const GHOST_COLORS = ['#d4ff3a', '#e8ff7a', '#ff9be6', '#ff5bd8', '#7c4dff'];
+GHOST_LAGS.forEach((_, i) => {
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  p.setAttribute('fill', 'none'); p.setAttribute('stroke', GHOST_COLORS[i]); p.setAttribute('stroke-linejoin', 'round');
+  $('#ghosts').append(p); ghostEls.push(p);
+});
+
+let W = innerWidth, H = innerHeight, DPR = Math.min(devicePixelRatio || 1, 2);
+let x0 = 0, y0 = 0, xc = 0, yc = 0, R0 = 11, R1 = 1;
+function measure() {
+  W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
+  cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  fx.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const r = $('#brandMark').getBoundingClientRect();
+  x0 = r.left + r.width / 2; y0 = r.top + r.height / 2; R0 = Math.max(9, r.width * 0.5);
+  xc = W / 2; yc = H / 2;
+  const d = Math.hypot(W, H) / 2;
+  R1 = (2.7 * d) / (1 - 0.08);          // final: the triangle's inner hole is bigger than the whole screen
+}
+addEventListener('resize', measure);
+
+/* ---------- geometry */
+const tri = (cx, cy, R, rot) => [0, 1, 2].map((k) => {
+  const a = rot + ((-90 + 120 * k) * Math.PI) / 180;
+  return [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+});
+const pts = (a) => a.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/* ---------- animated state (driven by the GSAP timeline) */
+const S = { ignite: 0, move: 0, zoom: 0, rot: 0, fade: 1, on: 0 };
+let history = [], tNow = 0;
+
+function state() {
+  const R = R0 * Math.pow(R1 / R0, S.zoom);
+  const ratio = 0.2 - 0.12 * Math.pow(S.zoom, 0.6);
+  return { t: tNow, cx: x0 + (xc - x0) * S.move, cy: y0 + (yc - y0) * S.move, R, rot: (S.rot * Math.PI) / 180, sw: R * ratio, z: S.zoom };
+}
+const at = (lag) => {
+  const want = tNow - lag;
+  for (let i = history.length - 1; i >= 0; i--) if (history[i].t <= want) return history[i];
+  return null;
+};
+
+function render() {
+  const s = state();
+  history.push(s);
+  while (history.length > 2 && history[1].t < tNow - 0.6) history.shift();
+  if (S.on <= 0.001) { fx.style.display = 'none'; bloom.style.opacity = 0; return; }
+  fx.style.display = '';
+
+  const outer = tri(s.cx, s.cy, s.R, s.rot);
+  const glowFade = (1 - smooth(0.55, 0.92, s.z)) * S.ignite * S.fade;    // halos retire as the ring leaves the screen
+  const op = S.on * S.fade;
+  const set = (el, w, o) => { el.setAttribute('points', pts(outer)); el.setAttribute('stroke-width', w.toFixed(2)); el.setAttribute('stroke-opacity', o.toFixed(3)); };
+  const extra = 9 * (1 - s.z) * S.ignite;                               // a small logo needs extra light to read as glowing
+  HALOS.forEach(([k, o], i) => set(haloEls[i], s.sw * k + extra * k * 0.9, o * glowFade));
+  set(P.body, s.sw, op);
+  set(P.core, s.sw * 0.34, 0.92 * op);
+
+  // Echoes: the same triangle a few frames ago, smaller and fainter, so the spin reads as flight through a tunnel.
+  ghostEls.forEach((g, i) => {
+    const h = at(GHOST_LAGS[i]);
+    if (!h || h.z < 0.02) { g.setAttribute('stroke-opacity', 0); return; }
+    g.setAttribute('points', pts(tri(h.cx, h.cy, h.R, h.rot)));
+    g.setAttribute('stroke-width', Math.max(1, h.sw * 0.3).toFixed(2));
+    g.setAttribute('stroke-opacity', (0.5 * (1 - i / 5.5) * (1 - smooth(0.8, 1, s.z)) * S.fade).toFixed(3));
+  });
+
+  // The window: cut a triangular hole in the sign-in so the dashboard shows through the logo's inside.
+  if (S.on > 0.001 && S.ignite >= 1) {
+    const hole = tri(s.cx, s.cy, s.R - s.sw + 2.5, s.rot); // a hair larger than the stroke's inner edge, hidden under the stroke
+    const m = 60;
+    login.style.clipPath = `path(evenodd,"M${-m} ${-m}H${W + m}V${H + m}H${-m}Z M${hole[0][0].toFixed(1)} ${hole[0][1].toFixed(1)}L${hole[1][0].toFixed(1)} ${hole[1][1].toFixed(1)}L${hole[2][0].toFixed(1)} ${hole[2][1].toFixed(1)}Z")`;
+  }
+
+  // Dashboard wakes up as the window opens.
+  const open = smooth(0.0, 1, Math.pow(s.z, 0.8));
+  dash.style.opacity = (0.28 + 0.72 * open).toFixed(3);
+  dash.style.transform = `scale(${(1 + 0.09 * (1 - open)).toFixed(4)})`;
+
+  // Bloom behind the mark.
+  const bs = s.R * 3.2 + 46;
+  bloom.style.transform = `translate(${s.cx}px,${s.cy}px) scale(${bs / 10})`;
+  bloom.style.opacity = (S.ignite * (1 - smooth(0.35, 0.8, s.z)) * S.fade).toFixed(3);
+
+  streaks(s);
+}
+
+/* ---------- speed streaks (Hyperspeed / Light Tunnel idea): thin lines flying outward from the logo */
+const SC = ['212,255,58', '244,255,194', '255,91,216', '62,230,255', '212,255,58', '244,255,194'];
+const streak = Array.from({ length: 120 }, () => ({
+  a: Math.random() * Math.PI * 2, b: 0.75 + Math.random() * 2.4, w: 0.8 + Math.random() * 1.8, c: SC[(Math.random() * SC.length) | 0], k: 0.5 + Math.random() * 0.6,
+}));
+function streaks(s) {
+  ctx.clearRect(0, 0, W, H);
+  if (s.z < 0.04 || S.fade <= 0) return;
+  const prev = at(0.07) || s;
+  const grow = s.R / Math.max(1, prev.R) - 1;                        // how fast we are flying right now
+  const alpha = Math.min(0.85, grow * 6) * (1 - smooth(0.82, 1, s.z)) * S.fade;
+  if (alpha < 0.02) return;
+  const far = Math.hypot(W, H) * 1.1;
+  ctx.lineCap = 'round';
+  for (const k of streak) {
+    const r1 = k.b * s.R, r0 = k.b * prev.R * (1 - 0.0);
+    if (r0 > far) continue;
+    const ca = Math.cos(k.a + s.rot * 0.15), sa = Math.sin(k.a + s.rot * 0.15);
+    ctx.strokeStyle = `rgba(${k.c},${(alpha * k.k).toFixed(3)})`;
+    ctx.lineWidth = k.w;
+    ctx.beginPath();
+    ctx.moveTo(s.cx + ca * r0, s.cy + sa * r0);
+    ctx.lineTo(s.cx + ca * Math.min(r1, far * 1.3), s.cy + sa * Math.min(r1, far * 1.3));
+    ctx.stroke();
+  }
+}
+
+/* ---------- the sequence */
+let tl = null;
+const params = new URLSearchParams(location.search);
+
+function reset() {
+  if (tl?._tick) gsap.ticker.remove(tl._tick);
+  tl?.kill();
+  gsap.set(['.signin .story > *', '.card'], { clearProps: 'all' });
+  gsap.set('#brandMark', { clearProps: 'all' });
+  gsap.set('#dBrand svg', { clearProps: 'all' });
+  login.style.clipPath = ''; login.style.display = '';
+  dash.style.opacity = 0.28; dash.style.transform = 'scale(1.09)';
+  Object.assign(S, { ignite: 0, move: 0, zoom: 0, rot: 0, fade: 1, on: 0 });
+  history = []; tNow = 0;
+  ctx.clearRect(0, 0, W, H);
+  fx.style.display = 'none'; bloom.style.opacity = 0;
+  $('#submit .label').textContent = 'Enter Delta';
+  $('#submit').disabled = false;
+  measure();
+}
+
+function play() {
+  reset();
+  if (reduced) { // reduced motion: a plain cross-fade, no spin, no zoom
+    login.style.transition = 'opacity .3s'; login.style.opacity = 0;
+    dash.style.opacity = 1; dash.style.transform = 'none';
+    setTimeout(() => { login.style.display = 'none'; login.style.opacity = ''; login.style.transition = ''; }, 320);
+    return;
+  }
+  const tick = () => { tNow = tl.time(); render(); };
+  gsap.ticker.add(tick);
+
+  tl = gsap.timeline({ defaults: { overwrite: false }, onComplete: finish });
+  // 0: the form lets go
+  tl.to('.card', { opacity: 0, y: 14, scale: 0.97, duration: 0.42, ease: 'power2.in' }, 0)
+    .to('.signin .story > :not(.brand)', { opacity: 0, y: -12, duration: 0.4, ease: 'power2.in', stagger: 0.05 }, 0.04)
+    // 1: ignite. The corner mark swaps for the glowing triangle in the same place and size.
+    .to(S, { on: 1, ignite: 1, duration: 0.45, ease: 'power2.out' }, 0.08)
+    .to('#brandMark', { opacity: 0, duration: 0.16 }, 0.2)
+    .to('.brand span', { opacity: 0, x: -6, duration: 0.3, ease: 'power2.in' }, 0.3)
+    // 2: spin + travel + grow
+    .to(S, { rot: 1080, duration: 2.5, ease: 'power3.out' }, 0.5)
+    .to(S, { move: 1, duration: 1.5, ease: 'power3.inOut' }, 0.6)
+    .to(S, { zoom: 1, duration: 2.1, ease: (p) => Math.pow(p, 1.3) }, 0.65)
+    // 3: hold the last frame a beat, then fade the light away
+    .to(S, { fade: 0, duration: 0.3, ease: 'power1.out' }, 2.55);
+  tl.eventCallback('onComplete', () => { gsap.ticker.remove(tick); finish(); });
+  tl._tick = tick;
+  if (params.has('seek')) { // review helper: ?seek=1.4 freezes the sequence at 1.4s
+    const end = Number(params.get('seek')); tl.pause();
+    for (let t = Math.max(0, end - 0.6); t <= end + 1e-6; t += 1 / 60) { tl.time(t); tNow = t; render(); }
+    tl.time(end); tNow = end; render();
+  }
+}
+
+function finish() {
+  login.style.display = 'none'; login.style.clipPath = '';
+  fx.style.display = 'none'; ctx.clearRect(0, 0, W, H); bloom.style.opacity = 0;
+  dash.style.opacity = 1; dash.style.transform = 'none';
+  // The logo has landed in its own corner: one soft pulse.
+  gsap.fromTo('#dBrand svg', { color: '#d4ff3a', filter: 'drop-shadow(0 0 0 #d4ff3a)' },
+    { filter: 'drop-shadow(0 0 9px #d4ff3a)', duration: 0.35, yoyo: true, repeat: 1, ease: 'sine.inOut' });
+  gsap.to('#dBrand svg', { color: '#b9bcc6', duration: 0.9, delay: 0.5, ease: 'power2.out' });
+}
+
+function skip() { if (tl && tl.progress() < 1) { tl.progress(1); } }
+
+$('#form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const b = $('#submit'); b.disabled = true; $('#submit .label').textContent = 'Checking…';
+  setTimeout(() => { $('#submit .label').textContent = 'You’re in'; play(); }, 380);
+});
+$('#replay').addEventListener('click', () => { reset(); });
+$('#slow').addEventListener('click', (e) => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+  gsap.globalTimeline.timeScale(on ? 0.3 : 1);
+});
+$('#skip').addEventListener('click', skip);
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') skip();
+  else if (e.key.toLowerCase() === 'r' && document.activeElement.tagName !== 'INPUT') reset();
+  else if (e.key.toLowerCase() === 's' && document.activeElement.tagName !== 'INPUT') $('#slow').click();
+});
+addEventListener('click', (e) => { if (tl && tl.progress() < 1 && !e.target.closest('#ctl')) skip(); });
+
+/* ---------- drifting sign-in background (CSS stand-in for the Grainient WebGL used in the real login) */
+gsap.to('.b1', { x: '8vw', y: '6vh', duration: 14, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+gsap.to('.b2', { x: '-10vw', y: '9vh', duration: 11, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+gsap.to('.b3', { x: '-7vw', y: '10vh', duration: 12, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+gsap.to('.b4', { x: '9vw', y: '-8vh', duration: 15, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+gsap.to('.b5', { x: '-8vw', y: '-6vh', duration: 13, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+
+document.fonts?.ready.then(measure);
+reset();
+if (params.has('auto')) setTimeout(() => $('#form').requestSubmit(), 400);
+</script>
+</body>
+</html>

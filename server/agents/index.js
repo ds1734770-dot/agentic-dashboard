@@ -1,4 +1,5 @@
-import { claudeCliAgent, codexCliAgent, antigravityCliAgent, findBinary } from './cli.js';
+import { claudeCliAgent, codexCliAgent, antigravityCliAgent, genericCliAgent, findBinary } from './cli.js';
+import { CATALOG } from './catalog.js';
 
 // What a Claude Code worker may do in "Edit files" mode. Beyond file tools it may run and test the code
 // (node, npm test / run scripts, pytest) so it can check its own work, but not arbitrary shell commands.
@@ -46,12 +47,22 @@ const DEFINITIONS = [
   },
 ];
 
+// Agents found by discovery that can run a one-shot task become broker workers too (Gemini CLI, Cursor Agent, OpenCode ...).
+for (const c of CATALOG) {
+  if (!c.headless || c.headless === 'builtin' || DEFINITIONS.some((d) => d.id === c.id)) continue;
+  DEFINITIONS.push({
+    id: c.id, label: `${c.label} (${c.vendor})`, kind: 'cli', bin: c.bins[0], altBins: c.bins.slice(1), binEnv: c.binEnv,
+    hint: `Install ${c.label}: ${c.install}, sign in once, then restart.`,
+    make: ({ bin }) => genericCliAgent({ bin, label: c.label, headless: c.headless, dropEnv: [] }),
+  });
+}
+
 /** Returns { [id]: { id, label, kind, model, available, hint, cli, run } } */
 export function buildAgents(env = process.env) {
   const agents = {};
   for (const def of DEFINITIONS) {
     const apiKey = def.envKey ? env[def.envKey] : '';
-    const bin = def.kind === 'cli' ? findBinary(def.bin, env[def.binEnv]) : null;
+    const bin = def.kind === 'cli' ? [def.bin, ...(def.altBins || [])].map((n) => findBinary(n, n === def.bin ? env[def.binEnv] : undefined)).find(Boolean) || null : null;
     const model = (def.modelEnv && env[def.modelEnv]) || def.model || '';
     const available = def.kind === 'demo' || (def.kind === 'cli' ? Boolean(bin) : Boolean(apiKey));
     agents[def.id] = {

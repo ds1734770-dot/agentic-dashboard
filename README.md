@@ -10,19 +10,42 @@ You ── dashboard ──► BROKER ──► workers (Claude / ChatGPT / Kimi
                              from another agent and relays it (never direct)
 ```
 
-## Run it
+## Install and run
+
+Needs Node.js 20.12 or newer (https://nodejs.org).
 
 ```bash
 npm install
-cp .env.example .env     # optional: add API keys and a password
-npm start        # or: npm run dev   (restarts itself when the code changes)
+npm start               # or: npm run dev   (restarts itself when the code changes)
 ```
 
-Open http://localhost:3000. Sign in as `admin` with password `8055` (the default). Set `DASHBOARD_PASSWORD` in `.env` to change it.
+Open http://localhost:3000. **The first time, Delta asks you to create your password** (8+ characters, stored hashed in its data folder).
+There is no default password. To manage it yourself, set `DASHBOARD_PASSWORD` in `.env`; `npx delta set-password` changes it later.
+Settings are optional: copy `.env.example` to `.env`.
+
+The `delta` command (`bin/delta.js`) also offers `delta scan` (list agents found), `delta doctor` (check the install) and `delta --help`.
+Data lives in the project folder when you run from a git checkout, otherwise in `~/.delta` (override with `DELTA_HOME`).
+
 The product page is at http://localhost:3000/platform (no sign-in needed). Its animations are vanilla ports of [React Bits](https://reactbits.dev) components in `public/assets/site/`.
-By default only this computer can open the dashboard; set `HOST=0.0.0.0` in `.env` to allow other devices (use a strong password if you do).
+By default only this computer can open the dashboard; set `HOST=0.0.0.0` in `.env` to allow other devices (use a strong password if you do; terminals stay off remotely unless `TERMINALS_ALLOW_REMOTE=1`).
 The two **Demo agents** need no keys, so you can try the whole flow immediately.
 Put `[[ask]]` in a task to watch the broker pause and ask you a question.
+
+## Agents are found automatically
+
+On every start (and from **Agents on this computer** in the sidebar, or `delta scan`) Delta looks for AI agents already on the computer:
+
+| Kind | Found | What Delta does with it |
+|---|---|---|
+| Claude Code, Codex, Antigravity | command on PATH | terminals **and** broker workers (subscription login, no API key) |
+| Gemini CLI, Cursor Agent, OpenCode | command on PATH | terminals **and** broker workers (one-shot text answers) |
+| Qwen Code, Kimi, Copilot CLI, Amp, Droid, Goose, Aider, Crush, Cline | command on PATH | terminals |
+| Cursor, Windsurf, VS Code, Zed | app / command | listed (editors, not terminal tools) |
+| GLM (Z.ai), Kimi K2, DeepSeek | `ZAI_API_KEY`, `MOONSHOT_API_KEY`, `DEEPSEEK_API_KEY` set | opens Claude Code pointed at that provider |
+| Ollama, LM Studio | running on this computer | lists the local open models (GLM, Qwen, Llama, ...) |
+
+Discovery only reads: it looks for programs, folders and key *names*, runs `<tool> --version`, and never reads a key's value, logs in for you, or changes another tool's settings.
+The catalog is one file, `server/agents/catalog.js`: add an entry and the new agent appears everywhere.
 
 ## Working in a project folder
 
@@ -81,7 +104,7 @@ or **Launch team…** to open several at once. They are real terminals, not simu
 
 **Security.** A terminal can run any command as you. So: terminals only work while `HOST=127.0.0.1`; for other devices set
 `TERMINALS_ALLOW_REMOTE=1` **and** your own `DASHBOARD_PASSWORD`. Requests from other websites are refused (Origin check),
-the folder must be inside your home folder, and at most 12 terminals run at once. Change the default password `8055` first.
+the folder must be inside your home folder, and at most 12 terminals run at once. Use a strong password: it is the only thing between a sign-in and a shell on your computer.
 
 ## The side panel (top-right icons)
 

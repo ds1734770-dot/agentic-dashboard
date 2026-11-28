@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { config, ROOT } from './config.js';
+import { config, DATA_DIR, ROOT } from './config.js';
 import { requireAuth } from './auth.js';
 import { saveRunMeta, stopRun } from './broker.js';
 import { listProjectFiles, resolveProjectFolder, restoreFromCheckpoint } from './folders.js';
@@ -239,7 +239,7 @@ export function registerFeatures(app, { getRun, runs, agents, startRun }) {
   }));
 
   // ---------------------------------------------------------------- schedules (recurring tasks)
-  const schedFile = path.join(ROOT, 'data', 'schedules.json');
+  const schedFile = path.join(DATA_DIR, 'schedules.json');
   let schedules = [];
   const load = async () => { schedules = JSON.parse(await fs.readFile(schedFile, 'utf8').catch(() => '[]')); };
   const save = async () => { await fs.mkdir(path.dirname(schedFile), { recursive: true }); await fs.writeFile(schedFile, JSON.stringify(schedules, null, 2)); };

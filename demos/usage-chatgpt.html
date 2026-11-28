@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delta: Usage panel with ChatGPT (demo)</title>
+<style>
+/* Standalone review demo. Nothing in public/ or server/ is touched.
+   Tokens, modal and bar styles are copied from public/assets/style.css and usage.css so it looks like the real panel.
+   Numbers: Claude = your screenshot; ChatGPT = the real answer from chatgpt.com/backend-api/wham/usage (15% / 7%). */
+:root{
+  --bg:#000; --sidebar:#050505; --panel:#0a0a0a; --panel-2:#080808; --line:#1c1c1c; --text:#e6e6e8; --muted:#86868c; --accent:#b9bcc6;
+  --good:#6fbf98; --warn:#d9ad4a; --bad:#e5786d; --chrome-line:#2b2b30;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+h2{margin:0;font-size:18px;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted)} .small{font-size:13px} .spacer{flex:1}
+button{font:inherit;color:var(--text);cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);padding:8px 14px}
+button:hover{border-color:#2e2e2e}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.link{background:none;border:none;color:var(--muted);padding:6px 4px;text-align:left;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button.link:hover{color:var(--text)}
+.icon-btn{background:transparent;border-color:transparent;font-size:22px;line-height:1;padding:2px 10px;color:var(--muted)}
+.icon-btn:hover{color:var(--text);background:var(--panel-2);border-color:transparent}
+
+/* ---- stand-in dashboard behind the modal ---- */
+.app{display:grid;grid-template-columns:272px 1fr;height:100vh}
+.side{background:var(--sidebar);border-right:1px solid #141414;padding:12px;display:flex;flex-direction:column;gap:8px}
+.brand{font-weight:650;padding:4px 6px 10px}
+.task{padding:8px 10px;border-radius:9px;color:#c9c9ce;font-size:14px}
+.task.on{background:rgba(255,255,255,.07);color:#fff}
+.side .foot{margin-top:auto;display:grid;gap:2px}
+.main{display:grid;place-items:center;color:#3a3a40;font-size:14px}
+
+/* ---- the little badges next to the sidebar button ---- */
+.usage-pill{padding:0 7px;border-radius:999px;font-size:11px;line-height:17px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.08);color:var(--text);display:inline-flex;gap:4px;align-items:center}
+.usage-pill b{font-weight:600;color:var(--muted);font-size:10px;letter-spacing:.04em}
+.usage-pill.warn{background:rgba(217,173,74,.18);color:var(--warn)}
+.usage-pill.bad{background:rgba(229,120,109,.18);color:var(--bad)}
+.usage-pill.off{opacity:.55}
+
+/* ---- modal ---- */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:20;padding:16px}
+.modal[hidden]{display:none}
+.modal-card{width:min(460px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid #242424;border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.modal-head{display:flex;align-items:center;gap:10px}
+.modal-foot{display:flex;align-items:center;gap:8px}
+
+/* ---- NEW: one section per provider ---- */
+.u-body{display:grid;gap:20px;padding:4px 2px 6px}
+.u-prov{display:grid;gap:14px}
+.u-prov + .u-prov{padding-top:18px;border-top:1px solid var(--chrome-line)}
+.u-prov-head{display:flex;align-items:center;gap:8px}
+.u-prov-name{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.u-plan{font-size:12px;color:var(--muted);border:1px solid var(--chrome-line);border-radius:999px;padding:1px 9px}
+.u-src{margin-left:auto;font-size:12px;color:var(--muted)}
+
+/* ---- rows (same as the live panel) ---- */
+.u-row{display:grid;gap:7px;--c:var(--good)}
+.u-row.warn{--c:var(--warn)} .u-row.bad{--c:var(--bad)}
+.u-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.u-name{display:flex;align-items:baseline;gap:8px;min-width:0}
+.u-label{font-size:14px;font-weight:600}
+.u-note{font-size:12px;color:var(--muted)}
+.u-pct{font-size:13px;color:var(--c);font-variant-numeric:tabular-nums;white-space:nowrap}
+.u-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.u-fill{height:100%;border-radius:inherit;background:var(--c);transform-origin:left;animation:u-grow .6s cubic-bezier(.2,.8,.2,1) both}
+.u-reset{font-size:12.5px;color:var(--muted)}
+@keyframes u-grow{from{transform:scaleX(0)}}
+.u-fill{transition:width .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes u-in{from{opacity:0;transform:translateY(8px)}}
+.u-prov.fresh{animation:u-in .5s cubic-bezier(.2,.8,.2,1) both}
+.u-empty{padding:26px 8px;text-align:center;color:var(--muted);font-size:13.5px;display:grid;gap:4px}
+.u-empty b{color:var(--text);font-size:14px}
+
+/* live footer */
+.live{display:inline-flex;align-items:center;gap:8px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 rgba(111,191,152,.5);animation:live 2s ease-out infinite}
+@keyframes live{70%{box-shadow:0 0 0 7px rgba(111,191,152,0)}100%{box-shadow:0 0 0 0 rgba(111,191,152,0)}}
+
+/* in-panel sign-in */
+.u-signin{display:grid;gap:12px;padding:14px;border-radius:12px;border:1px solid var(--warn);background:#241f12}
+.u-signin.calm{border-color:var(--chrome-line);background:var(--panel-2)}
+.u-signin b{font-size:14px}
+.u-signin p{color:var(--muted);font-size:13.5px}
+.u-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button.primary{background:#dcdde2;border-color:#dcdde2;color:#0a0a0a;font-weight:600}
+button.primary:hover{filter:brightness(.92)}
+.u-code{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:#000;border:1px solid var(--chrome-line)}
+.u-code code{font:600 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:#fff}
+.u-code button{padding:5px 10px;font-size:12.5px}
+.u-wait{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.15);border-top-color:var(--text);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.u-done{display:flex;align-items:center;gap:10px;color:var(--good);font-weight:600}
+.u-done i{width:22px;height:22px;border-radius:50%;background:rgba(111,191,152,.18);display:grid;place-items:center;font-style:normal}
+.u-fine{font-size:12px;color:#5d5d63}
+.u-msg{display:grid;gap:4px;padding:12px 14px;border-radius:12px;border:1px solid var(--chrome-line);background:var(--panel-2);font-size:13.5px}
+.u-msg.warn{border-color:var(--warn);background:#241f12}
+.u-msg p{color:var(--muted)}
+.u-credits{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted)}
+
+/* ---- review controls (NOT part of the product) ---- */
+.demo-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:50;display:flex;gap:6px;align-items:center;padding:6px 8px;border-radius:14px;background:#111114;border:1px solid var(--chrome-line);font-size:12.5px;color:var(--muted)}
+.demo-bar button{padding:5px 10px;font-size:12.5px;border-radius:8px}
+.demo-bar button[aria-pressed=true]{background:rgba(255,255,255,.12);color:#fff}
+
+@media (prefers-reduced-motion:reduce){.u-fill{animation:none;transition:none}.live-dot,.spin,.u-prov.fresh{animation:none}}
+@media (max-width:700px){.app{grid-template-columns:1fr}.side{display:none}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">Delta</div>
+    <div class="task on">Fix login redirect</div>
+    <div class="task">Refactor terminals</div>
+    <div class="task">Write release notes</div>
+    <div class="foot">
+      <button id="usage-btn" class="link" type="button" title="Your plan limits: Claude and ChatGPT">◔ Usage <span id="pills" style="display:inline-flex;gap:4px"></span></button>
+    </div>
+  </aside>
+  <main class="main">Click “Usage” in the sidebar</main>
+</div>
+
+<div id="usage-modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="usage-title">
+    <div class="modal-head"><h2 id="usage-title">Usage</h2><span class="spacer"></span><button id="usage-close" class="icon-btn" aria-label="Close">×</button></div>
+    <div id="usage-body" class="u-body" aria-live="polite"></div>
+    <div class="modal-foot"><span class="live muted small"><span class="live-dot"></span><span id="usage-foot">Live</span></span></div>
+  </div>
+</div>
+
+<div class="demo-bar" role="group" aria-label="Demo states">
+  <span>Demo:</span>
+  <button data-s="ok" aria-pressed="true">Live numbers</button>
+  <button data-s="high" aria-pressed="false">Nearly full</button>
+  <button data-s="expired" aria-pressed="false">Login expired</button>
+  <button data-s="nocodex" aria-pressed="false">No Codex agent</button>
+  <button data-s="none" aria-pressed="false">No agents</button>
+  <button id="add-agent">+ Add Codex agent</button>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const H = 3600e3, boot = Date.now();
+
+  // What the server would send per provider. A provider is only listed when the workspace has an agent for it:
+  //   { key, name, plan, limits:[{id,label,note,percent,resetsAt}] }  or  { key, name, error:'expired'|'no-login' }
+  const claude = { key: 'claude', name: 'Claude', plan: 'Pro', short: 'CL', limits: [
+    { id: 'five_hour', label: 'Current session', note: '5-hour window', percent: 57, resetsAt: boot + 2.9 * H },
+    { id: 'seven_day', label: 'Weekly · all models', note: 'resets weekly', percent: 38, resetsAt: boot + 98 * H } ] };
+  const gpt = (a, b) => ({ key: 'chatgpt', name: 'ChatGPT', plan: 'Plus', short: 'GPT', limits: [
+    { id: 'primary', label: 'Current session', note: '5-hour window', percent: a, resetsAt: boot + (a > 90 ? 0.8 * H : 11731e3) },       // real: reset_after_seconds 11731
+    { id: 'secondary', label: 'Weekly', note: 'resets weekly', percent: b, resetsAt: boot + (a > 90 ? 61 * H : 472225e3) } ] }); // real: 472225
+  const gptOut = { key: 'chatgpt', name: 'ChatGPT', short: 'GPT', error: 'expired' };
+
+  let state = 'ok';
+  const data = { ok: gpt(15, 7), high: gpt(93, 74) };
+  const providers = () => {
+    if (state === 'none') return [];
+    if (state === 'nocodex') return [claude];
+    if (state === 'expired') return [claude, signedIn ? data.ok : gptOut];
+    return [claude, data[state]];
+  };
+  let signedIn = false;      // flips to true once the in-panel sign-in finishes
+  let signin = 'idle';       // idle | code | done
+  let signinTimer = 0, lastFetch = Date.now();
+  let fresh = new Set();
+
+  const level = (p) => (p >= 90 ? 'bad' : p >= 70 ? 'warn' : 'ok');
+  const fmtPct = (p) => `${Number.isInteger(p) ? p : p.toFixed(1)}%`;
+  function untilText(t) {
+    const ms = t - Date.now();
+    if (ms <= 0) return 'Resetting now';
+    const mins = Math.round(ms / 60000);
+    if (mins < 60) return `Resets in ${mins} min`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `Resets in ${hrs} hr ${mins % 60} min`;
+    return `Resets ${new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`;
+  }
+
+  const refs = new Map(); // "provider:limit" -> nodes, so live updates patch in place (no flicker, bars glide)
+  function row(p, l) {
+    const r = el('div', `u-row ${level(l.percent)}`);
+    const top = el('div', 'u-top'), name = el('div', 'u-name');
+    name.append(el('span', 'u-label', l.label), el('span', 'u-note', l.note));
+    const pct = el('span', 'u-pct', `${fmtPct(l.percent)} used`);
+    top.append(name, pct);
+    const bar = el('div', 'u-bar'); bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', `${p.name} ${l.label}`);
+    bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(l.percent));
+    const fill = el('div', 'u-fill'); fill.style.width = `${Math.max(l.percent, 1.5)}%`; bar.append(fill);
+    const reset = el('div', 'u-reset', untilText(l.resetsAt));
+    r.append(top, bar, reset);
+    refs.set(`${p.key}:${l.id}`, { r, pct, bar, fill, reset, l });
+    return r;
+  }
+  function patch() {
+    for (const { r, pct, bar, fill, reset, l } of refs.values()) {
+      r.className = `u-row ${level(l.percent)}`;
+      pct.textContent = `${fmtPct(l.percent)} used`;
+      fill.style.width = `${Math.max(l.percent, 1.5)}%`;
+      bar.setAttribute('aria-valuenow', String(Math.round(l.percent)));
+      reset.textContent = untilText(l.resetsAt);
+    }
+  }
+
+  // ---- in-panel sign-in (real build: server runs `codex login --device-auth` / `claude auth login` and relays the code) ----
+  function signInBox() {
+    const box = el('div', 'u-signin');
+    if (signin === 'idle') {
+      box.append(el('b', '', 'ChatGPT needs you to sign in again'),
+        el('p', '', 'Your ChatGPT session ended, so usage is paused. Sign in here and the numbers come straight back.'));
+      const a = el('div', 'u-actions'); const go = el('button', 'primary', 'Sign in with ChatGPT');
+      go.addEventListener('click', startSignin); a.append(go); box.append(a);
+    } else if (signin === 'code') {
+      box.classList.add('calm');
+      box.append(el('b', '', 'Finish signing in on ChatGPT'),
+        el('p', '', '1. Open the sign-in page.  2. Enter this code.'));
+      const code = el('div', 'u-code'); const c = el('code', '', 'KQ4M-7XZ2'); const cp = el('button', '', 'Copy');
+      cp.addEventListener('click', () => { navigator.clipboard?.writeText('KQ4M-7XZ2'); cp.textContent = 'Copied'; setTimeout(() => (cp.textContent = 'Copy'), 1400); });
+      code.append(c, cp);
+      const a = el('div', 'u-actions'); const open = el('button', 'primary', 'Open chatgpt.com/device');
+      open.addEventListener('click', () => window.open('https://chatgpt.com/', '_blank', 'noopener')); const cancel = el('button', '', 'Cancel');
+      cancel.addEventListener('click', () => { clearTimeout(signinTimer); signin = 'idle'; render(); });
+      a.append(open, cancel);
+      const wait = el('div', 'u-wait'); wait.append(el('span', 'spin'), el('span', '', 'Waiting for you to finish…'));
+      box.append(code, a, wait, el('p', 'u-fine', 'Demo only: this completes by itself in a few seconds.'));
+    } else {
+      box.classList.add('calm');
+      const d = el('div', 'u-done'); d.append(el('i', '', '✓'), el('span', '', 'Signed in to ChatGPT Plus'));
+      box.append(d);
+    }
+    return box;
+  }
+  function startSignin() {
+    signin = 'code'; render();
+    signinTimer = setTimeout(() => {
+      signin = 'done'; render();
+      signinTimer = setTimeout(() => { signedIn = true; signin = 'idle'; fresh.add('chatgpt'); lastFetch = Date.now(); render(); renderPills(); }, 1100);
+    }, 6000);
+  }
+
+  function section(p) {
+    const s = el('section', `u-prov${fresh.has(p.key) ? ' fresh' : ''}`);
+    s.setAttribute('aria-label', `${p.name} usage`);
+    const head = el('div', 'u-prov-head');
+    head.append(el('span', 'u-prov-name', p.name));
+    if (p.plan) head.append(el('span', 'u-plan', p.plan));
+    s.append(head);
+    if (p.error) s.append(signInBox());
+    else for (const l of p.limits) s.append(row(p, l));
+    return s;
+  }
+
+  function renderPills() {
+    const box = $('pills'); box.replaceChildren();
+    for (const p of providers()) {
+      const pill = el('span', 'usage-pill'); pill.append(el('b', '', p.short));
+      if (p.error) { pill.append('!'); pill.classList.add('warn'); pill.title = `${p.name}: sign in again`; }
+      else { const s = p.limits[0]; pill.append(fmtPct(s.percent)); pill.classList.add(level(s.percent)); pill.title = `${p.name} ${s.label}: ${fmtPct(s.percent)} used`; }
+      box.append(pill);
+    }
+    if (!providers().length) box.append(el('span', 'usage-pill off', '–'));
+  }
+  function render() {
+    const body = $('usage-body'); body.replaceChildren(); refs.clear();
+    const list = providers();
+    if (!list.length) {
+      const e = el('div', 'u-empty'); e.append(el('b', '', 'No agents yet'), el('span', '', 'Add a Claude or Codex agent to your workspace and its usage shows up here by itself.'));
+      body.append(e);
+    }
+    for (const p of list) body.append(section(p));
+    fresh = new Set();
+    foot();
+  }
+  const foot = () => {
+    const s = Math.max(0, Math.round((Date.now() - lastFetch) / 1000));
+    $('usage-foot').textContent = `Live · updated ${s < 3 ? 'just now' : s + 's ago'}`;
+  };
+
+  // ---- live: no Refresh button; a poll every few seconds patches the numbers in place ----
+  setInterval(foot, 1000);
+  setInterval(() => {
+    lastFetch = Date.now();
+    if (state === 'ok' || state === 'high') { const l = data[state].limits[0]; if (Math.random() < .6) l.percent = Math.min(100, l.percent + 1); }
+    patch(); renderPills(); foot();
+  }, 7000);
+
+  const modal = $('usage-modal');
+  const open = () => { modal.hidden = false; render(); $('usage-close').focus(); };
+  const close = () => { if (modal.hidden) return; modal.hidden = true; $('usage-btn').focus(); };
+  $('usage-btn').addEventListener('click', open);
+  $('usage-close').addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+  function setState(s) {
+    clearTimeout(signinTimer); signin = 'idle'; signedIn = false; state = s; lastFetch = Date.now();
+    document.querySelectorAll('.demo-bar [data-s]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.s === s)));
+    renderPills(); if (!modal.hidden) render();
+  }
+  document.querySelectorAll('.demo-bar [data-s]').forEach((b) => b.addEventListener('click', () => setState(b.dataset.s)));
+  // An agent shows up in the workspace: its usage card appears on its own.
+  $('add-agent').addEventListener('click', () => {
+    clearTimeout(signinTimer); signin = 'idle'; signedIn = false; state = 'ok'; fresh.add('chatgpt'); lastFetch = Date.now();
+    document.querySelectorAll('.demo-bar [data-s]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.s === 'ok')));
+    renderPills(); if (!modal.hidden) render();
+  });
+
+  renderPills();
+  if (location.hash !== '#closed') open();
+})();
+</script>
+</body>
+</html>

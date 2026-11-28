@@ -469,8 +469,6 @@ pre .ok { color: var(--lime); } pre .bad { color: #ff6a5c; } pre .cmd { color: v
 .auth-meta kbd { margin-left: 4px; }
 .auth-card.shake { animation: shake .42s var(--ease-out); }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
-.welcome { position: fixed; inset: 0; z-index: 98; display: grid; place-items: center; pointer-events: none; background: var(--lime); color: #0b0a10; clip-path: circle(0% at var(--wx, 50%) var(--wy, 50%)); transition: clip-path .7s var(--ease-in-out); font: 600 clamp(40px, 7vw, 90px) var(--display); letter-spacing: -.05em; }
-.welcome.go { clip-path: circle(150% at var(--wx, 50%) var(--wy, 50%)); }
 .launched { position: fixed; inset: 0; z-index: 97; background: var(--lime); pointer-events: none; animation: unwipe .7s var(--ease-in-out) forwards; }
 @keyframes unwipe { from { clip-path: circle(150% at 50% 50%); } to { clip-path: circle(0% at 50% 50%); } }
 

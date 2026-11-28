@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Delta</title>
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="/assets/manifest.webmanifest">
@@ -13,6 +13,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Delta">
   <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/enter.css">
+  <link rel="stylesheet" href="/assets/usage.css">
+  <link rel="stylesheet" href="/assets/crazy.css">
+  <link rel="stylesheet" href="/assets/agents.css">
+  <link rel="stylesheet" href="/assets/mobile.css">
+  <script src="/assets/enter.js"></script>
   <link rel="stylesheet" href="/vendor/xterm/css/xterm.css">
 </head>
 <body>
@@ -70,7 +76,10 @@
         <div id="tp-folders" class="tp-folders" aria-label="Folders with terminals"></div>
       </div>
       <div class="side-foot">
+        <button id="crazy-btn" class="link" type="button" title="Build your Crazy Ideas queue, using whichever of Claude or Codex has more room left">⚡ Crazy session<span id="crazy-dot" class="crazy-dot" hidden></span></button>
         <button id="schedules-btn" class="link tasks-only" type="button" title="Recurring tasks">⏱ Schedules</button>
+        <button id="agents-btn" class="link" type="button" title="Every AI agent and open model found on this computer">◇ Agents on this computer</button>
+        <button id="usage-btn" class="link" type="button" title="Plan limits for the AI accounts signed in on this computer">◔ Usage<span id="usage-pills" class="usage-pills"></span></button>
         <button id="notify-btn" class="link" type="button" title="Notify me when a task finishes or needs me">🔔 Notifications</button>
         <button id="archived-btn" class="link tasks-only" type="button" hidden>Show archived</button>
         <button id="settings-btn" class="link" type="button" title="Settings: your Cowork team">⚙︎ Settings</button>
@@ -296,12 +305,13 @@
   <!-- Terminal workspace: folder picker + team launcher -->
   <div id="tp-folder-modal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tp-picker-title">
-      <div class="modal-head"><h2 id="tp-picker-title">Choose a folder for the terminals</h2><button id="tp-picker-close" class="icon-btn" aria-label="Close">×</button></div>
-      <p class="muted small">Terminals start in this folder. It must be inside your home folder.</p>
-      <div class="row-inline"><input id="tp-picker-path" spellcheck="false" aria-label="Folder path"><button id="tp-picker-go" type="button">Go</button></div>
+      <div class="modal-head"><h2 id="tp-picker-title">Choose a project folder</h2><button id="tp-picker-close" class="icon-btn" aria-label="Close">×</button></div>
+      <div id="tp-picker-fav" class="pk-fav" role="group" aria-label="Favorites"></div>
+      <nav id="tp-picker-crumbs" class="pk-crumbs" aria-label="Folder path"></nav>
       <ul id="tp-picker-list" class="picker-list"></ul>
+      <details class="pk-goto"><summary>Go to folder…</summary><div class="row-inline"><input id="tp-picker-path" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Folder path"><button id="tp-picker-go" type="button">Go</button></div></details>
       <p id="tp-picker-error" class="error" role="alert"></p>
-      <div class="modal-foot"><span class="spacer"></span><button id="tp-picker-cancel" type="button">Cancel</button><button id="tp-picker-use" type="button" class="primary">Use this folder</button></div>
+      <div class="modal-foot"><span class="spacer"></span><button id="tp-picker-cancel" type="button">Cancel</button><button id="tp-picker-use" type="button" class="primary">Choose</button></div>
     </div>
   </div>
   <div id="settings-modal" class="modal" hidden>
@@ -314,6 +324,27 @@
         <p id="team-sum" class="muted small set-sum" aria-live="polite"></p>
       </section>
       <div class="modal-foot"><button id="team-reset" type="button" class="link set-reset">Reset to one of each</button><span class="spacer"></span><span id="settings-saved" class="set-saved" aria-live="polite"></span><button id="settings-done" type="button" class="primary">Done</button></div>
+    </div>
+  </div>
+  <div id="agents-modal" class="modal" hidden>
+    <div class="modal-card agents-card" role="dialog" aria-modal="true" aria-labelledby="agents-title">
+      <div class="modal-head"><h2 id="agents-title">Agents on this computer</h2><span class="spacer"></span><button id="agents-close" class="icon-btn" aria-label="Close">×</button></div>
+      <div id="agents-body" class="ag-body"></div>
+      <div class="modal-foot"><span id="agents-foot" class="muted small"></span><span class="spacer"></span><button id="agents-rescan" type="button">Scan again</button><button id="agents-done" type="button" class="primary">Done</button></div>
+    </div>
+  </div>
+  <div id="crazy-modal" class="modal" hidden>
+    <div class="modal-card crazy-card" role="dialog" aria-modal="true" aria-labelledby="crazy-title">
+      <div class="modal-head"><h2 id="crazy-title">⚡ Crazy session</h2><span class="spacer"></span><button id="crazy-close" class="icon-btn" aria-label="Close">×</button></div>
+      <div id="crazy-body" class="crazy-body"></div>
+    </div>
+  </div>
+
+  <div id="usage-modal" class="modal" hidden>
+    <div class="modal-card usage-card" role="dialog" aria-modal="true" aria-labelledby="usage-title">
+      <div class="modal-head"><h2 id="usage-title">Usage</h2><span class="spacer"></span><button id="usage-close" class="icon-btn" aria-label="Close">×</button></div>
+      <div id="usage-body" class="usage-body"></div>
+      <div class="modal-foot"><span class="u-live muted small"><span id="usage-dot" class="u-dot"></span><span id="usage-foot">Live</span></span></div>
     </div>
   </div>
   <div id="tp-team-modal" class="modal" hidden>
@@ -333,7 +364,12 @@
   <script src="/assets/tools.js"></script>
   <script src="/assets/composer.js"></script>
   <script src="/assets/fx.js"></script>
+  <script src="/assets/agent-icons.js"></script>
   <script src="/assets/terminals.js"></script>
   <script src="/assets/workspace.js"></script>
+  <script src="/assets/usage.js"></script>
+  <script src="/assets/crazy.js"></script>
+  <script src="/assets/agents.js"></script>
+  <script src="/assets/mobile.js"></script>
 </body>
 </html>

@@ -1,23 +1,29 @@
-// Terminal workspace: real terminals (shell, Claude Code, Codex, Antigravity) in a project folder.
+// Terminal workspace: real terminals (shell, Claude, Codex, Antigravity) in a project folder.
 // Rendering is xterm.js; each terminal is a server-side PTY reached over /ws/term. Terminals keep running
 // when you leave this view or refresh the page, and re-attach with their recent output.
 // Uses helpers from app.js ($, el, api, post, store, baseName, FOLDER_ICON). All text goes in via textContent.
 (() => {
   const q = (s) => document.querySelector(s);
   // One drawn mark per agent (24x24, strokes use currentColor).
-  const INK = { shell: '#e8e8ea', claude: '#d97757', codex: '#10a37f', antigravity: '#4285f4' }; // icon colour on the dark menus
+  const INK = { shell: '#e8e8ea', claude: '#d97757', codex: '#10a37f', antigravity: '#4285f4', gemini: '#8ab4f8', cursor: '#f2f2f2', opencode: '#9aa0a6', qwen: '#a78bfa', kimi: '#60a5fa', copilot: '#c9a7ff', amp: '#ff6b6b', droid: '#fb923c', goose: '#94a3b8', aider: '#4ade80', crush: '#f472b6', cline: '#e5e5e5', glm: '#38bdf8', 'kimi-k2': '#60a5fa', deepseek: '#4d8dff', _agent: '#b8b8c0' }; // icon colour on the dark menus (new agents found on the computer get the generic spark)
   const ICONS = {
     shell: '<rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="m7.5 10 3 2.4-3 2.4M13 15h3.5"/>',
     claude: '<path d="M12 2.8v18.4M2.8 12h18.4M5.5 5.5l13 13M18.5 5.5l-13 13" stroke-width="2.3"/>',
     codex: '<rect x="9" y="2.6" width="6" height="18.8" rx="3"/><rect x="9" y="2.6" width="6" height="18.8" rx="3" transform="rotate(60 12 12)"/><rect x="9" y="2.6" width="6" height="18.8" rx="3" transform="rotate(120 12 12)"/>',
     antigravity: '<path d="M12 3.2 19.6 20 12 15.6 4.4 20Z"/><path d="M12 15.6V9.5" opacity=".55"/>',
+    _agent: '<path d="M12 3.5 14 10l6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2Z"/>',
   };
-  const iconSvg = (kind, size = 16) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[kind] || ICONS.shell}</svg>`;
+  const iconSvg = (kind, size = 16) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[kind] || (kind ? ICONS._agent : ICONS.shell)}</svg>`;
   /** A coloured tile holding the agent's mark. */
   const glyphEl = (kind, cls = '') => {
     const g = el('span', { className: ('tp-glyph ' + cls).trim() });
+    if (kind && !ICONS[kind] && window.DeltaAgentIcons?.has(kind)) { // agents without a drawn mark here get their brand tile
+      g.innerHTML = window.DeltaAgentIcons.svg(kind);
+      g.style.background = 'transparent';
+      return g;
+    }
     g.innerHTML = iconSvg(kind, cls === 'sm' ? 11 : 14);
-    g.style.background = '#111'; g.style.color = INK[kind] || '#ccc';
+    g.style.background = '#111'; g.style.color = INK[kind] || INK._agent;
     return g;
   };
   const short = (p) => p.replace(/^\/(Users|home)\/[^/]+/, '~');
@@ -48,6 +54,17 @@
   const shownFolders = () => (T.split ? T.split.folders : T.folder ? [T.folder] : []);
   const saveSplit = () => store.set('ad.tsplit', T.split);
   const kindInfo = (id) => T.info.kinds.find((k) => k.id === id) || { label: id, available: true };
+  /** The agent is shown as plain "Claude": fix the label from a server that still says "Claude Code", and old "Claude Code 2" titles. */
+  function useInfo(d) {
+    for (const k of d.kinds || []) if (k.id === 'claude') k.label = 'Claude';
+    for (const t of d.terminals || []) {
+      const m = t.kind === 'claude' && /^Claude Code (\d+)$/.exec(t.title);
+      if (!m) continue;
+      t.title = `Claude ${m[1]}`;
+      api(`/api/terminals/${t.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: t.title }) }).catch(() => {});
+    }
+    return d;
+  }
 
   // ---------------------------------------------------------------- view switching
   function show() {
@@ -84,7 +101,7 @@
   // ---------------------------------------------------------------- server sync
   async function refresh() {
     let data;
-    try { data = await api('/api/terminals'); } catch (err) { banner(err.message, true); return; }
+    try { data = useInfo(await api('/api/terminals')); } catch (err) { banner(err.message, true); return; }
     T.info = data;
     T.terms = stamp(data.terminals);
     banner(data.enabled ? data.warning : data.reason, !data.enabled);
@@ -306,7 +323,7 @@
     if (prev) { prev.cancel(); slotAnims.delete(stage); }
     const list = listOf(sl.folder);
     const prop = T.layout === 'cols' ? 'gridTemplateColumns' : T.layout === 'rows' ? 'gridTemplateRows' : null;
-    if (!prop || !motion() || list.length < 2 || stage.classList.contains('has-max')) return false;
+    if (!prop || !motion() || list.length < 2 || stage.classList.contains('has-max') || stage.classList.contains('wrapped')) return false;
     const now = performance.now();
     const clamp = (x) => Math.max(0, Math.min(1, x));
     const share = (id, tm) => {
@@ -325,19 +342,30 @@
     anim.onfinish = () => { if (slotAnims.get(stage) === anim) slotAnims.delete(stage); scheduleRefit(); };
     return true;
   }
-  const fitNow = (r) => { if (gliding()) return; try { r.fit.fit(); } catch { /* hidden */ } };
+  // Tell the agent's PTY the size this pane really is. xterm only reports a CHANGE, so a message lost while the socket
+  // was closed, or another screen (the phone) resizing the same terminal, would leave the agent drawing at the wrong
+  // width: wrapped mid-word, overlapping. So the size is re-sent on every refit, on focus and every few seconds
+  // (the server ignores a size it already has).
+  const syncSize = (r) => {
+    if (!r.term.element || !r.host.offsetWidth || r.term.cols < 2) return; // hidden: it has no real size
+    send(r, { t: 'size', c: r.term.cols, r: r.term.rows });
+  };
+  const fitNow = (r) => { if (gliding()) return; try { r.fit.fit(); syncSize(r); } catch { /* hidden */ } };
 
   // Browser zoom (or moving to another screen) changes the character size without necessarily resizing the tile:
   // re-measure and refit every terminal, then once more after layout has settled.
   function refitAll() {
     if (gliding()) return; // refitted when the glide ends
     for (const r of T.live.values()) {
-      try { r.term.clearTextureAtlas && r.term.clearTextureAtlas(); r.fit.fit(); r.term.refresh(0, Math.max(0, r.term.rows - 1)); } catch { /* hidden */ }
+      try { r.term.clearTextureAtlas && r.term.clearTextureAtlas(); r.fit.fit(); syncSize(r); r.term.refresh(0, Math.max(0, r.term.rows - 1)); } catch { /* hidden */ }
     }
   }
   let refitTimer = null;
   const scheduleRefit = () => { requestAnimationFrame(refitAll); clearTimeout(refitTimer); refitTimer = setTimeout(refitAll, 200); };
   addEventListener('resize', scheduleRefit);
+  addEventListener('focus', scheduleRefit);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRefit(); });
+  setInterval(() => { if (!document.hidden && !gliding()) for (const r of T.live.values()) syncSize(r); }, 4000);
   (function watchZoom() {
     const mq = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
     const on = () => { scheduleRefit(); watchZoom(); };
@@ -358,10 +386,10 @@
     const fit = new FitAddon.FitAddon();
     term.loadAddon(fit);
     term.open(host);
-    r = { typed: '', term, fit, host, ws: null, status: 'idle', lastOut: 0, tries: 0, closed: false };
+    r = { typed: '', term, fit, host, ws: null, status: 'idle', lastOut: 0, lastIn: 0, tries: 0, closed: false };
     T.live.set(t.id, r);
-    term.onData((d) => { send(r, { t: 'in', d }); trackInput(t, r, d); });
-    term.onResize(({ cols, rows }) => send(r, { t: 'size', c: cols, r: rows }));
+    term.onData((d) => { r.lastIn = Date.now(); send(r, { t: 'in', d }); trackInput(t, r, d); });
+    term.onResize(({ cols, rows }) => { r.lastIn = Date.now(); send(r, { t: 'size', c: cols, r: rows }); });
     // let Cmd/Ctrl+C copy when text is selected, otherwise it is the usual interrupt
     term.attachCustomKeyEventHandler((e) => !(e.type === 'keydown' && (e.metaKey || e.ctrlKey) && e.key === 'c' && term.hasSelection()));
     // paste a screenshot / drop an image file straight onto this terminal
@@ -386,6 +414,7 @@
       uploadInto(files, [t.id]);
     }, true);
     new ResizeObserver(() => fitNow(r)).observe(body);
+    host.addEventListener('focusin', () => fitNow(r));
     connect(t, r);
     return r;
   }
@@ -417,7 +446,12 @@
   }
   /** Remember the last prompt typed into an agent terminal; the sidebar shows a short summary of it. */
   function trackInput(t, r, d) {
-    if (t.kind === 'shell' || d.startsWith('\x1b')) return;
+    if (t.kind === 'shell') return;
+    if (d.includes('\x1b[200~')) { // a paste arrives in one piece, wrapped in bracketed-paste markers
+      r.typed += d.replace(/\x1b\[20[01]~/g, '').replace(/[\r\n]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '');
+      return;
+    }
+    if (d.startsWith('\x1b')) return; // arrow keys, focus and mouse reports
     for (const ch of d) {
       if (ch === '\r' || ch === '\n') {
         const line = r.typed.trim();
@@ -433,13 +467,17 @@
       else if (ch >= ' ') r.typed += ch;
     }
   }
+  const ECHO_MS = 1000;
   const send = (r, msg) => { if (r.ws && r.ws.readyState === 1) r.ws.send(JSON.stringify(msg)); };
+  /** For the phone key bar (mobile.js): type raw keys (Esc, Tab, arrows, Ctrl+C) into the terminal on screen. */
+  window.deltaTerm = { type(d) { const r = T.live.get(T.focus); if (!r) return false; r.lastIn = Date.now(); send(r, { t: 'in', d }); return true; } };
 
   function connect(t, r) {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/term?id=${encodeURIComponent(t.id)}`);
     r.ws = ws;
     ws.onopen = () => {
       r.tries = 0;
+      r.lastIn = Date.now(); // the replay below is old output, not new work
       r.term.reset(); // the server replays recent output, so start clean
       r.status = t.exited ? 'exited' : 'idle';
       fitNow(r);
@@ -449,7 +487,13 @@
     ws.onmessage = (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
-      if (m.t === 'out') { r.term.write(m.d); r.lastOut = Date.now(); if (r.status !== 'busy') { r.status = 'busy'; paint(t.id); } }
+      if (m.t === 'out') {
+        r.term.write(m.d);
+        // Mouse moves, focus changes, typing and resizes make the agent redraw. That is not work, so output that
+        // follows your own input within ECHO_MS never starts "Working" (it can continue a stretch already running).
+        const now = Date.now();
+        if (r.status === 'busy' || now - r.lastIn >= ECHO_MS) { r.lastOut = now; if (r.status !== 'busy') { r.status = 'busy'; paint(t.id); } }
+      }
       else if (m.t === 'exit') { t.exited = true; r.status = 'exited'; paint(t.id); ended(t, r, m.code); }
     };
     ws.onclose = () => {
@@ -484,6 +528,7 @@
     const r = T.live.get(id);
     if (r) document.querySelectorAll(`[data-tid="${id}"] .tp-dot`).forEach((dot) => { dot.className = `tp-dot ${r.status}`; dot.title = r.status === 'lost' ? 'Reconnecting…' : r.status; });
     renderFolders();
+    syncLogo();
   }
 
   // ---------------------------------------------------------------- render
@@ -500,6 +545,34 @@
     if (!tints[f]) { tints[f] = TINTS[Object.keys(tints).length % TINTS.length]; store.set('ad.tints', tints); }
     return tints[f];
   };
+  /** How many terminals sit side by side: as many as the layout asks for, but never narrower than MIN_TILE.
+   *  Too many for the width -> a balanced grid (4 in a narrow side = 2x2, 3 = two and one wide), never slivers. */
+  const MIN_TILE = 300;
+  function fitCols(sl) {
+    const stage = sl.stage;
+    if (!sl.folder || stage.classList.contains('tabs-mode')) return;
+    const tiles = [...stage.querySelectorAll(':scope > .tp-tile')], n = tiles.length;
+    if (!n) return;
+    const want = T.layout === 'rows' ? 1 : T.layout === 'cols' ? n : n <= 1 ? 1 : n <= 4 ? 2 : 3;
+    const room = stage.clientWidth - 16; // the stage has 8px padding each side
+    let cols = want;
+    if (room > 0) {
+      cols = Math.max(1, Math.min(want, Math.floor((room + 8) / (MIN_TILE + 8))));
+      if (cols < n && cols > 1) cols = Math.ceil(n / Math.ceil(n / cols)); // balance the rows
+    }
+    stage.style.setProperty('--cols', String(cols));
+    stage.classList.toggle('wrapped', T.layout === 'cols' && cols < n);
+    for (const t of tiles) t.style.gridColumn = '';
+    if (cols > 1 && n % cols && !stage.classList.contains('has-max')) tiles[n - 1].style.gridColumn = `span ${cols - (n % cols) + 1}`; // the last one fills the row
+  }
+  // Whenever a side changes size (the sidebar opens or closes, the divider moves, the window resizes) re-pick the columns
+  // and refit every terminal once the movement settles, so the text always matches the box it is in.
+  let settleTimer = 0;
+  const settle = () => { clearTimeout(settleTimer); settleTimer = setTimeout(() => { refitAll(); }, 140); };
+  const watcher = new ResizeObserver((entries) => {
+    for (const e of entries) { const sl = SLOTS.find((x) => x.stage === e.target); if (sl) fitCols(sl); }
+    settle();
+  });
   function buildSlot(i) {
     const group = el('section', { className: 'tp-group' });
     group.dataset.slot = String(i);
@@ -519,6 +592,7 @@
     newBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleNew(e.currentTarget); });
     bindDrag(ghead, () => sl.folder, 'group');
     SLOTS.push(sl);
+    watcher.observe(stage);
     return sl;
   }
   const divider = el('div', { className: 'tp-divider', tabIndex: 0, hidden: true });
@@ -588,7 +662,6 @@
     if (f) { T.fmap[f] = fid; if (f === T.folder) T.focus = fid; }
     stage.classList.toggle('tabs-mode', tabs);
     stage.classList.toggle('has-max', !tabs && Boolean(T.max) && list.some((t) => t.id === T.max));
-    stage.classList.toggle('many', T.layout === 'cols' && list.length > 2);
     const n = list.length;
     stage.style.setProperty('--cols', tabs || T.layout === 'rows' ? 1 : T.layout === 'cols' ? n || 1 : n <= 1 ? 1 : n <= 4 ? 2 : 3);
     sl.newBtn.disabled = !T.info.enabled;
@@ -609,6 +682,7 @@
       stage.append(empty);
     }
     for (const t of list) stage.append(tile(t, fid));
+    fitCols(sl);
     renderTabs(list, sl, fid);
   }
 
@@ -718,6 +792,11 @@
     return { cls: 'busy', label: since ? `Working · ${ago(since)}` : 'Working' };
   }
   const taskOf = (t) => t.task || T.tasks[t.id]?.text || '';
+  /** The Delta logo in the top bar glows while any terminal is working, so you can see it from any other view. */
+  function syncLogo() {
+    const on = T.terms.some((t) => activity(t).cls === 'busy');
+    document.querySelector('.tb-brand')?.classList.toggle('working', on);
+  }
 
   let foldersKey = '';
   const glyphSvg = (pos) => {
@@ -743,14 +822,11 @@
     box.replaceChildren();
     for (const { f, terms } of view) {
       const open = (focusId) => openFolder(f, focusId);
-      const busy = terms.filter((x) => x.a.cls === 'busy').length;
-      const live = terms.filter((x) => x.a.cls !== 'exited').length;
       const idx = shown.indexOf(f);
       const pos = !T.split || idx < 0 ? '' : T.split.dir === 'row' ? (idx === 0 ? 'left' : 'right') : (idx === 0 ? 'top' : 'bottom');
       const row = el('button', { type: 'button', className: 'tp-folder-row', title: `${f}\nDrag onto the terminals to work on two projects side by side`, onclick: () => { if (performance.now() - lastDrop < 350) return; open(); } },
         T.split && idx >= 0 ? el('i', { className: 'tp-fdot', style: `background:${tintOf(f)}` }) : '',
-        el('span', { className: 'tp-folder-name' }, baseName(f)),
-        live ? el('span', { className: `tp-folder-count${busy ? ' busy' : ''}` }, busy ? `${busy} working` : `${live} open`) : '');
+        el('span', { className: 'tp-folder-name' }, baseName(f)));
       row.setAttribute('aria-current', String(f === T.folder));
       const more = el('button', { type: 'button', className: 'tp-fmore', title: 'Open beside another project…' });
       more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
@@ -765,11 +841,12 @@
       if (terms.length) {
         const list = el('ul', { className: 'tp-folder-tasks' });
         for (const { t, a, task } of terms) {
-          const btn = el('button', { type: 'button', className: `tp-task-row ${a.cls}`, title: `${t.title}: ${a.label}${task ? `\n${task}` : ''}`, onclick: () => open(t.id) },
+          // one line: the task you gave it (like a chat title), or "New session" until you give it one
+          const btn = el('button', { type: 'button', className: `tp-task-row ${a.cls}${task ? '' : ' untitled'}`, title: `${t.title} · ${a.label}${task ? `\n${task}` : ''}`, onclick: () => open(t.id) },
             el('span', { className: `tp-dot ${a.cls}` }),
-            el('span', { className: 'tp-task-text' },
-              el('span', { className: 'tp-task-top' }, el('span', { className: 'tp-task-name' }, t.title), el('span', { className: 'tp-task-state' }, a.label)),
-              task ? el('span', { className: 'tp-task-sum' }, summarize(task)) : ''));
+            el('span', { className: 'tp-task-name' }, task ? summarize(task) : 'New session'),
+            el('span', { className: 'tp-task-agent' }, t.title));
+          btn.setAttribute('aria-label', `${task ? summarize(task) : 'New session'}, ${t.title}, ${a.label}`);
           if (f === T.folder && t.id === T.focus) btn.classList.add('on');
           list.append(el('li', {}, btn));
         }
@@ -1058,7 +1135,7 @@
 
   // Keep every folder's progress fresh while Cowork is on screen, including folders you are not looking at.
   setInterval(async () => {
-    if (!T.open || document.hidden || !T.info.enabled) return;
+    if (document.hidden || !T.info.enabled) return;
     let data;
     try { data = await api('/api/terminals'); } catch { return; }
     const byId = new Map(stamp(data.terminals).map((x) => [x.id, x]));
@@ -1068,7 +1145,8 @@
       Object.assign(t, { working: s.working, workingMs: s.workingMs, seenAt: s.seenAt, exited: t.exited || s.exited });
       if (s.task) t.task = s.task;
     }
-    renderFolders();
+    if (T.open) renderFolders();
+    syncLogo();
   }, 3000);
 
   // ---------------------------------------------------------------- menus
@@ -1124,34 +1202,80 @@
     }
   }
   // ---------------------------------------------------------------- folder picker
-  let pick = null;
+  let pick = null, pickHome = null;
   const modal = q('#tp-folder-modal');
+  const CHEV = '<svg class="pk-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  /** Finder-style sidebar: Home, Desktop, Documents, Downloads and the projects you used recently. */
+  function paintFavorites(current) {
+    const box = q('#tp-picker-fav');
+    box.replaceChildren();
+    if (!pickHome) return;
+    const favs = [['Home', pickHome], ['Desktop', `${pickHome}/Desktop`], ['Documents', `${pickHome}/Documents`], ['Downloads', `${pickHome}/Downloads`]];
+    const recents = T.seen.filter((f) => f.startsWith(`${pickHome}/`) && !favs.some(([, p]) => p === f)).slice(0, 5).map((f) => [baseName(f), f, true]);
+    for (const [name, p, recent] of [...favs, ...recents]) {
+      const b = el('button', { type: 'button', className: `pk-chip${recent ? ' recent' : ''}${p === current ? ' on' : ''}` });
+      b.insertAdjacentHTML('afterbegin', FOLDER_ICON);
+      b.append(el('span', {}, name));
+      b.addEventListener('click', () => loadPicker(p));
+      box.append(b);
+    }
+  }
+  /** The path bar: Home > Documents > app, each part opens that folder. */
+  function paintCrumbs(path) {
+    const box = q('#tp-picker-crumbs');
+    box.replaceChildren();
+    const parts = [];
+    if (pickHome && path.startsWith(pickHome)) {
+      parts.push([baseName(pickHome), pickHome]);
+      let acc = pickHome;
+      for (const seg of path.slice(pickHome.length).split('/').filter(Boolean)) { acc += `/${seg}`; parts.push([seg, acc]); }
+    } else parts.push([path, path]);
+    parts.forEach(([name, p], i) => {
+      if (i) box.insertAdjacentHTML('beforeend', CHEV);
+      const b = el('button', { type: 'button', className: `pk-crumb${i === parts.length - 1 ? ' last' : ''}` }, name);
+      b.addEventListener('click', () => loadPicker(p));
+      box.append(b);
+    });
+    box.scrollLeft = box.scrollWidth;
+  }
   async function loadPicker(path) {
     q('#tp-picker-error').textContent = '';
     try {
       const data = await api(`/api/fs/list?path=${encodeURIComponent(path || '')}`);
       pick = data;
+      if (data.isHome) pickHome = data.path;
       q('#tp-picker-path').value = data.path;
       q('#tp-picker-use').disabled = data.isHome;
+      q('#tp-picker-use').textContent = data.isHome ? 'Choose' : `Choose “${baseName(data.path)}”`;
+      paintFavorites(data.path);
+      paintCrumbs(data.path);
       const list = q('#tp-picker-list');
       list.replaceChildren();
-      const row = (name, p) => {
-        const li = el('li', { tabIndex: 0 });
+      const row = (name, p, up) => {
+        const li = el('li', { tabIndex: 0, className: up ? 'up' : '' });
         li.insertAdjacentHTML('afterbegin', FOLDER_ICON);
         li.append(el('span', {}, name));
+        li.insertAdjacentHTML('beforeend', CHEV);
         li.addEventListener('click', () => loadPicker(p));
         li.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadPicker(p); });
         return li;
       };
-      if (data.parent) list.append(row('..  (up one level)', data.parent));
+      if (data.parent) list.append(row('Back (parent folder)', data.parent, true));
       for (const d of data.dirs) list.append(row(d.name, d.path));
-      if (!data.dirs.length) list.append(el('li', { className: 'empty' }, 'No sub-folders here'));
+      if (!data.dirs.length) list.append(el('li', { className: 'empty' }, 'No sub-folders here. Choose this folder, or go back.'));
+      list.scrollTop = 0;
     } catch (err) { q('#tp-picker-error').textContent = err.message; }
   }
-  function openPicker() { modal.hidden = false; loadPicker(T.folder || ''); }
+  async function openPicker() {
+    modal.hidden = false;
+    if (!pickHome) { try { pickHome = (await api('/api/fs/list?path=')).path; } catch { /* the list below reports it */ } }
+    loadPicker(T.folder || '');
+  }
   const closePicker = () => { modal.hidden = true; T.afterPick = false; };
   // Native Finder window on macOS; falls back to the in-page folder list if that is not available.
   async function chooseFolderNative() {
+    // The Finder window opens on the computer running Delta, so a phone (or any browser not on that computer) uses the in-page list.
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) { T.afterPick = true; openPicker(); return; }
     try {
       const r = await post('/api/fs/pick', {});
       if (r.cancelled) return;
@@ -1174,8 +1298,13 @@
     rows.replaceChildren();
     for (const k of T.info.kinds) {
       const ic = el('span', { className: 'tp-pick-ic' });
-      ic.innerHTML = iconSvg(k.id, 19);
-      ic.style.color = k.available ? INK[k.id] || '' : '';
+      if (!ICONS[k.id] && window.DeltaAgentIcons?.has(k.id)) {
+        ic.append(window.DeltaAgentIcons.el(k.id, 22, k.label));
+        if (!k.available) ic.style.opacity = '.45';
+      } else {
+        ic.innerHTML = iconSvg(k.id, 19);
+        ic.style.color = k.available ? INK[k.id] || '' : '';
+      }
       const b = el('button', { type: 'button', className: 'tp-pick', disabled: !k.available, title: k.available ? k.desc : `${k.label} is not installed on this computer` }, ic, k.label);
       b.addEventListener('click', async (e) => {
         const o = clickPoint(e, b);
@@ -1202,7 +1331,7 @@
   // Settings › Cowork team: how many of each agent. An empty project shows a "Launch team" dock that opens them all.
   const TEAM_ORDER = ['claude', 'codex', 'antigravity', 'shell'];
   const TEAM_MAX_EACH = 6;
-  const TEAM_LABEL = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity', shell: 'Shell' };
+  const TEAM_LABEL = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', shell: 'Shell' };
   const GEAR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
   const teamDefault = () => Object.fromEntries(TEAM_ORDER.map((k) => [k, 1]));
   const teamGet = () => ({ ...teamDefault(), ...(store.get('ad.team', null) || {}) });
@@ -1321,7 +1450,7 @@
     teamSummary();
   }
   async function openSettings() {
-    if (!T.info.kinds.length) { try { const d = await api('/api/terminals'); T.info = d; T.terms = d.terminals; } catch { /* show the defaults */ } }
+    if (!T.info.kinds.length) { try { const d = useInfo(await api('/api/terminals')); T.info = d; T.terms = d.terminals; } catch { /* show the defaults */ } }
     renderTeamRows();
     settings.hidden = false;
     if (!FX.reduced) {
@@ -1405,7 +1534,7 @@
    * Which of the open terminals (`list`, the ones in this folder) does "close ..." mean?
    *   "close Codex" / "close all Codex agents" -> every Codex     "close 2 Claude" -> the 2 newest Claude
    *   "close Claude 2"                          -> the one named Claude 2   "close the last Codex" -> the newest
-   *   "close Claude Code 1" or a name you gave  -> that terminal    "close all" / "close everything" -> everything here
+   *   "close Claude 1" or a name you gave  -> that terminal    "close all" / "close everything" -> everything here
    * Returns { targets, notes, understood }.
    */
   function planClose(text, list) {
@@ -1414,7 +1543,7 @@
     let spoken = ` ${normText(text)} `;
     let understood = false;
 
-    // 1. a terminal's own name, e.g. "Claude Code 1" or whatever you renamed it to
+    // 1. a terminal's own name, e.g. "Claude 1" or whatever you renamed it to
     for (const t of list) {
       const title = titleNorm(t);
       if (title.length >= 3 && spoken.includes(` ${title} `)) { out.set(t.id, t); spoken = spoken.replace(` ${title} `, ' | '); understood = true; }
@@ -1569,5 +1698,5 @@
 
   // Pull the list now so the sidebar badge shows terminals that are still running after a refresh.
   if (store.get('ad.space', 'tasks') === 'terminals') show();
-  api('/api/terminals').then((d) => { T.info = d; T.terms = stamp(d.terminals); }).catch(() => {});
+  api('/api/terminals').then((d) => { useInfo(d); T.info = d; T.terms = stamp(d.terminals); }).catch(() => {});
 })();

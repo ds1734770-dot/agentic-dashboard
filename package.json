@@ -6,16 +6,41 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env server/index.js",
-    "dev": "node --watch --env-file-if-exists=.env server/index.js"
+    "dev": "node --watch --env-file-if-exists=.env server/index.js",
+    "test": "node --test \"test/*.test.js\"",
+    "scan": "node bin/delta.js scan",
+    "doctor": "node bin/delta.js doctor"
   },
   "engines": {
-    "node": ">=20.6"
+    "node": ">=20.12"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "express": "^5.1.0",
+    "gsap": "^3.15.1",
     "node-pty": "^1.1.0",
     "ws": "^8.18.0"
-  }
+  },
+  "bin": {
+    "delta": "bin/delta.js"
+  },
+  "files": [
+    "bin",
+    "server",
+    "public",
+    ".env.example",
+    "README.md"
+  ],
+  "license": "UNLICENSED",
+  "keywords": [
+    "ai",
+    "agents",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "cursor",
+    "dashboard",
+    "terminal"
+  ]
 }

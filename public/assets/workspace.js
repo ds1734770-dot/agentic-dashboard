@@ -403,7 +403,7 @@
       editorEl.replaceChildren();
       if (!root) { editorEl.append(mk('p', { class: 'fl-hint pad', text: 'Choose a project folder to open its files here.' })); return; }
       if (!t) {
-        editorEl.append(mk('div', { class: 'fl-empty' }, mk('strong', { text: 'No file open' }), mk('p', { class: 'muted small', text: err || 'Pick a file from the list on the right. Changes are saved to your project with Cmd/Ctrl+S.' })));
+        editorEl.append(mk('div', { class: 'fl-empty' }, mk('strong', { text: 'No file open' }), mk('p', { class: 'muted small', text: err || 'Pick a file from the list above. Changes are saved to your project with Cmd/Ctrl+S.' })));
         return;
       }
       const gutter = mk('pre', { class: 'fl-gutter', 'aria-hidden': 'true', text: lineNumbers(t.text) });

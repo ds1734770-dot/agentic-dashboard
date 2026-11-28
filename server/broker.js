@@ -59,6 +59,7 @@ function buildRun({ id, task, workerIds, brokerId, folder, autoModels, agents, c
     brokerId,
     folder, // the project folder the agents work in (null = results saved in the run folder only)
     autoModels, // true = the broker chooses each agent's model and effort
+    pin: extra.pin || null, // { agentId: { model, effort } }: fixed for every call of that agent (overrides the broker's choice)
     mode: ['readonly', 'auto', 'full'].includes(extra.mode) ? extra.mode : 'auto', // what workers may do to files
     planFirst: Boolean(extra.planFirst), // show the plan and wait for approval before any work
     title: extra.title || '', // short name (set by the broker or by you)
@@ -121,7 +122,7 @@ export function rehydrateRun({ meta, events, agents, config }) {
   const run = buildRun({
     id: meta.id, task: meta.task, workerIds: meta.workers, brokerId: meta.broker,
     folder: meta.folder || null, autoModels: meta.autoModels !== false, agents, config, createdAt: meta.createdAt,
-    extra: { mode: meta.mode, planFirst: meta.planFirst, title: meta.title, pinned: meta.pinned, archived: meta.archived, origin: meta.origin, branch: meta.branch },
+    extra: { mode: meta.mode, planFirst: meta.planFirst, title: meta.title, pinned: meta.pinned, archived: meta.archived, origin: meta.origin, branch: meta.branch, pin: meta.pin },
   });
   run.events = events.map((e) => ({ ...e, turn: e.turn || 1 }));
   run.turn = Math.max(1, ...run.events.map((e) => e.turn));
@@ -220,6 +221,7 @@ function saveMeta(run) {
     archived: run.archived,
     origin: run.origin,
     branch: run.branch,
+    pin: run.pin,
   };
   fsSync.writeFileSync(path.join(run.dir, 'meta.json'), JSON.stringify(meta, null, 2));
 }
@@ -255,6 +257,9 @@ async function call(run, ctx, agentId, role, system, prompt, meta = {}) {
   // Planning, merging and answering never need deep reasoning: without this they would inherit the machine's
   // default effort (which can be "high"). Workers keep the effort the broker chose for them.
   if (role !== 'work' && !full.effort) full.effort = reviewEffort(ctx.knowledge, agentId);
+  // A pinned agent (e.g. a Crazy session) always runs at its pinned model and effort, whatever the role.
+  const pinned = run.pin?.[agentId] && pickModelEffort(ctx.knowledge, agentId, run.pin[agentId].model, run.pin[agentId].effort);
+  if (pinned) { if (pinned.model) full.model = pinned.model; if (pinned.effort) full.effort = pinned.effort; }
 
   let sent = 0;
   let buf = '';
@@ -493,7 +498,8 @@ function normalizePlan(json, run, ctx) {
     seen.add(id);
     const agent = run.workerIds.includes(s.agent) ? s.agent : run.workerIds[i % run.workerIds.length];
     // Only known models and efforts get through, and only if the human left model choice to the broker.
-    const choice = run.autoModels ? pickModelEffort(ctx.knowledge, agent, String(s.model || ''), String(s.effort || '')) : { model: '', effort: '' };
+    const pin = run.pin?.[agent];
+    const choice = pin ? pickModelEffort(ctx.knowledge, agent, pin.model, pin.effort) : run.autoModels ? pickModelEffort(ctx.knowledge, agent, String(s.model || ''), String(s.effort || '')) : { model: '', effort: '' };
     return {
       id,
       title: String(s.title || `Subtask ${i + 1}`),

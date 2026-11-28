@@ -372,3 +372,33 @@ export function listAntigravityModels(bin) {
     });
   });
 }
+
+// ------------------------------------------------------------------ Generic text-in / text-out CLI agents
+// Gemini CLI, Cursor Agent, OpenCode ... : agents found by discovery that can be run once with a prompt
+// (see `headless` in agents/catalog.js). They return plain text; no live tool stream. They may only change files
+// when the user chose "Full access" for the task; otherwise they are asked to advise, and the CLIs' own approval
+// rules (no TTY = nothing is auto-approved) apply.
+export function genericCliAgent({ bin, label, headless, dropEnv = [] }) {
+  const build = ({ system, prompt, meta = {} }) => {
+    const full = system ? `${system}\n\n---\n\n${prompt}` : prompt;
+    return headless.args(full, { write: meta.role === 'work' && meta.mode === 'full' });
+  };
+  async function run({ system, prompt, meta = {} }) {
+    const term = (t) => meta.onTerm?.(t);
+    const cwd = meta.cwd || process.cwd();
+    const args = build({ system, prompt, meta });
+    let text = '';
+    await runCli({
+      bin, args, cwd, label, dropEnv, signal: meta.signal,
+      onStdoutLine: (l) => { text += `${l}\n`; const t = stripAnsi(l).trim(); if (t) term(`${t}\n`); },
+      onStderrLine: (l) => { const t = stripAnsi(l).trim(); if (t) term(`${t}\n`); },
+    });
+    return stripAnsi(text).trim();
+  }
+  run.streams = true;
+  run.describe = (meta = {}) => {
+    const args = build({ system: '', prompt: '<prompt>', meta });
+    return { cmd: `${path.basename(bin)} ${args.map(quote).join(' ')}`, model: 'default', effort: '', mode: meta.role === 'work' && meta.mode === 'full' ? 'full access' : 'advice only unless approved' };
+  };
+  return run;
+}

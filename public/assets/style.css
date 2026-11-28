@@ -608,18 +608,13 @@ pre.doc { white-space: pre-wrap; word-break: break-word; background: #0b0b0b; bo
 /* Cowork sidebar: one block per project folder, with every terminal running in it and how it is doing */
 .tp-folders { gap: 6px; }
 #tp-folders .tp-folder-row[aria-current="true"] { background: var(--panel-2); }
-.tp-folder-count { flex: none; font-size: 11px; font-weight: 500; color: var(--muted); }
-.tp-folder-count.busy { color: var(--warn); }
 .tp-folder-tasks { list-style: none; margin: 2px 0 0; padding: 0 0 0 10px; display: flex; flex-direction: column; gap: 1px; }
-.tp-task-row { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 6px 10px; background: transparent; border-color: transparent; border-radius: 9px; text-align: left; color: var(--muted); font-size: 12.5px; }
-.tp-task-row .tp-dot { width: 7px; height: 7px; margin-top: 5px; }
+.tp-task-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 10px; background: transparent; border-color: transparent; border-radius: 9px; text-align: left; color: var(--muted); font-size: 12.5px; }
+.tp-task-row .tp-dot { width: 7px; height: 7px; }
 .tp-task-row.exited { opacity: .55; }
-.tp-task-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.tp-task-top { display: flex; align-items: baseline; gap: 8px; }
-.tp-task-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; }
-.tp-task-state { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; }
-.tp-task-row.busy .tp-task-state { color: var(--warn); }
-.tp-task-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.tp-task-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.tp-task-row.untitled .tp-task-name { color: var(--muted); }
+.tp-task-agent { flex: none; font-size: 11px; color: var(--muted); opacity: .7; }
 .sidebar .tp-task-row:hover { background: var(--chrome-hover); color: var(--text); }
 .sidebar .tp-task-row.on { background: var(--chrome-on); }
 
@@ -799,6 +794,11 @@ a.ws-icon { text-decoration: none; }
 .topbar { height: 44px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 12px; background: var(--bg); border-bottom: 1px solid var(--line-soft); position: relative; z-index: 50; }
 .tb-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .tb-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14.5px; padding: 0 6px; }
+.tb-brand .brand-mark { transition: color .4s, filter .4s; }
+.tb-brand.working .brand-mark { color: var(--warn); filter: drop-shadow(0 0 3px var(--warn)) drop-shadow(0 0 9px var(--warn)); animation: tb-glow 1.6s ease-in-out infinite; }
+.tb-brand.working .brand-name { text-shadow: 0 0 12px color-mix(in srgb, var(--warn) 55%, transparent); }
+@keyframes tb-glow { 50% { filter: drop-shadow(0 0 1px var(--warn)) drop-shadow(0 0 5px var(--warn)); } }
+@media (prefers-reduced-motion: reduce) { .tb-brand.working .brand-mark { animation: none; } }
 .tb-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .space-switch.tb-switch { margin: 0; background: #0d0d0d; border-radius: 10px; padding: 2px; }
 .space-switch.tb-switch button { flex: none; min-height: 28px; padding: 3px 16px; font-size: 13px; border-radius: 8px; }
@@ -923,12 +923,6 @@ body { background: var(--chrome); }
 .tp-ghead .gh-count { flex: none; color: var(--muted); font-size: 11.5px; padding: 0 7px; border: 1px solid var(--chrome-line); border-radius: 999px; }
 .tp-ghead .spacer { flex: 1; }
 @container (max-width: 420px) { .tp-ghead .gh-path { display: none; } }
-
-/* a narrow side with 3+ side-by-side terminals becomes a two-column grid instead of squeezed slivers */
-@container (max-width: 700px) {
-  .tp-stage.many:not(.tabs-mode) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .tp-stage.many:not(.tabs-mode) .tp-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-}
 
 .tp-divider { flex: none; position: relative; z-index: 3; touch-action: none; }
 .tp-groups[data-dir="row"] .tp-divider { width: 12px; cursor: col-resize; }

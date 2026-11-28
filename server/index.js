@@ -6,14 +6,17 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import { WebSocketServer } from 'ws';
-import { config, ROOT } from './config.js';
-import { hasHookToken, isAuthed, loginHandler, logoutHandler, requireAuth } from './auth.js';
+import { config, DATA_DIR, ROOT } from './config.js';
+import { authState, hasHookToken, isAuthed, loginHandler, logoutHandler, requireAuth, setupHandler, setupRequired } from './auth.js';
+import { loadScan, rescan } from './discovery.js';
 import { buildAgents, pickBroker, publicAgentInfo } from './agents/index.js';
 import { createRun, rehydrateRun, sendMessage } from './broker.js';
 import { gitInfo, registerFeatures } from './features.js';
 import { listFolders, listProjectFiles, resolveProjectFolder } from './folders.js';
 import { loadKnowledge, refreshKnowledge } from './knowledge.js';
 import { registerTerminals } from './terminals.js';
+import { registerUsage } from './usage.js';
+import { registerCrazy } from './crazy.js';
 import { registerWorkspace } from './workspace.js';
 
 const agents = buildAgents();
@@ -21,6 +24,28 @@ const runs = new Map(); // live runs in memory; finished ones are read back from
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 'loopback'); // Tailscale serve / a local reverse proxy: trust X-Forwarded-* only from this computer
+
+// Security headers on every response. The CSP allows what the app uses today (own scripts/styles, inline styles,
+// data/blob images, websockets back to itself) and nothing from other sites.
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN'); // own pages only: the sign-in fly-through shows the real dashboard in a frame (enter.js)
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'");
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  next();
+});
+// Cross-site request forgery: a browser always sends Origin on cross-site writes. It must be this server.
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.headers.origin;
+  if (origin) { try { if (new URL(origin).host !== req.headers.host) return res.status(403).json({ error: 'Cross-site request refused.' }); } catch { return res.status(403).json({ error: 'Bad origin.' }); } }
+  next();
+});
+app.get('/healthz', (_req, res) => res.json({ ok: true, uptime: Math.round(process.uptime()) })); // for uptime checks; reveals nothing else
 const jsonSmall = express.json({ limit: '1mb' });
 const jsonBig = express.json({ limit: '9mb' }); // image uploads
 app.use((req, res, next) => (req.path === '/api/uploads' ? jsonBig : jsonSmall)(req, res, next));
@@ -60,6 +85,8 @@ app.use('/vendor/xterm-fit', express.static(path.join(ROOT, 'node_modules', '@xt
 app.get('/', (req, res) => (isAuthed(req) ? res.sendFile(path.join(PUBLIC, 'app.html')) : res.redirect('/login')));
 
 // ---- auth
+app.get('/api/auth/state', authState);
+app.post('/api/setup', setupHandler);
 app.post('/api/login', loginHandler);
 app.post('/api/logout', logoutHandler);
 app.get('/api/me', requireAuth, (_req, res) => res.json({ user: config.user }));
@@ -67,6 +94,15 @@ app.get('/api/me', requireAuth, (_req, res) => res.json({ user: config.user }));
 // ---- agents
 app.get('/api/agents', requireAuth, (_req, res) => {
   res.json({ agents: publicAgentInfo(agents), broker: pickBroker(agents, config.brokerAgent) });
+});
+
+// ---- agent discovery: every agent / open-model setup found on this computer
+const DISCOVERY_FILE = path.join(DATA_DIR, 'discovery.json');
+app.get('/api/discovery', requireAuth, async (_req, res) => {
+  res.json((await loadScan(DISCOVERY_FILE)) || (await rescan(DISCOVERY_FILE)));
+});
+app.post('/api/discovery/rescan', requireAuth, async (_req, res) => {
+  try { res.json(await rescan(DISCOVERY_FILE)); } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ---- folder picker: lists sub-folders (inside your home folder only)
@@ -80,9 +116,13 @@ app.get('/api/fs/list', requireAuth, async (req, res) => {
 
 // ---- native macOS Finder folder dialog (opens on the computer running the dashboard)
 let picking = false;
-app.post('/api/fs/pick', requireAuth, async (_req, res) => {
+app.post('/api/fs/pick', requireAuth, async (req, res) => {
   const local = ['127.0.0.1', '::1', 'localhost'].includes(config.host);
-  if (process.platform !== 'darwin' || !local) return res.json({ unsupported: true });
+  // The Finder window opens on THIS Mac, so only offer it to a browser that is on this Mac. A phone reaching the
+  // dashboard through Tailscale / a proxy arrives from loopback too, but with a forwarded header and a non-local Host.
+  const hostName = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  const sameMachine = ['localhost', '127.0.0.1', '::1'].includes(hostName) && !req.headers['x-forwarded-for'] && !req.headers['tailscale-user-login'];
+  if (process.platform !== 'darwin' || !local || !sameMachine) return res.json({ unsupported: true });
   if (picking) return res.status(409).json({ error: 'A folder window is already open.' });
   picking = true;
   const script = `tell application "System Events" to activate\nPOSIX path of (choose folder with prompt "Choose a project folder" default location (POSIX file "${os.homedir()}"))`;
@@ -104,7 +144,7 @@ app.post('/api/knowledge/refresh', requireAuth, async (_req, res) => {
   if (refreshing) return res.status(409).json({ error: 'A refresh is already running.' });
   refreshing = true;
   try {
-    const scratch = path.join(ROOT, 'data', 'scratch');
+    const scratch = path.join(DATA_DIR, 'scratch');
     const claude = agents['claude-code'];
     const askClaude = claude?.available
       ? (prompt) => claude.run({ system: '', prompt, meta: { role: 'refresh', cwd: scratch } })
@@ -217,7 +257,7 @@ async function startRun(body) {
   }
 
   const extra = {
-    mode: body?.mode, planFirst: Boolean(body?.planFirst), title: String(body?.title || '').slice(0, 120), origin, branch,
+    mode: body?.mode, planFirst: Boolean(body?.planFirst), title: String(body?.title || '').slice(0, 120), origin, branch, pin: body?.pin || null,
   };
   const run = createRun({ id, task, workerIds, brokerId, folder, autoModels: body?.autoModels !== false, agents, config, extra });
   runs.set(id, run);
@@ -232,6 +272,8 @@ app.post('/api/runs', requireAuth, async (req, res) => {
 });
 registerFeatures(app, { getRun, runs, agents, startRun });
 registerWorkspace(app, { dashboardPort: config.port });
+const usage = registerUsage(app);
+registerCrazy(app, { startRun, runs, agents, usage });
 const terminals = registerTerminals(app);
 
 app.get('/api/runs', requireAuth, async (_req, res) => {
@@ -324,11 +366,16 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 loadKnowledge(agents).catch(() => {}); // warm the broker's memory of its team
+rescan(DISCOVERY_FILE).then((r) => console.log(`Agent scan: ${r.summary.installed} installed, ${r.summary.ready} usable in terminals, ${r.summary.openModelsReady} open-model setups (${r.tookMs} ms)`)).catch((e) => console.log(`Agent scan failed: ${e.message}`));
 
 server.listen(config.port, config.host, () => {
   console.log(`\nDelta running at http://localhost:${config.port}${config.host === '127.0.0.1' ? '  (this computer only)' : `  (listening on ${config.host})`}`);
-  console.log(`Login: ${config.user} / ${config.password}${config.passwordIsDefault ? '   (default — set DASHBOARD_PASSWORD in .env to change it)' : ''}`);
+  console.log(setupRequired() ? `First run: open http://localhost:${config.port} on this computer to create your password.` : `Sign in as "${config.user}" with the password you chose.`);
   const ready = Object.values(agents).filter((a) => a.available && !a.demo).map((a) => a.label);
   console.log(`Real agents ready: ${ready.length ? ready.join(', ') : 'none yet (install and log in to Claude Code, Codex or Antigravity)'}`);
   console.log(`Broker: ${agents[pickBroker(agents, config.brokerAgent)].label}\n`);
 });
+
+// Never crash silently or leave terminals behind.
+process.on('unhandledRejection', (err) => console.error('Unhandled error:', err));
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { console.log(`\n${sig}: shutting down`); server.close(); setTimeout(() => process.exit(0), 500).unref(); });

@@ -1,0 +1,47 @@
+/* Crazy session (sidebar button + dialog). Uses the dashboard's own tokens from style.css. */
+.crazy-dot { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 0 rgba(111,191,152,.5); animation: cz-pulse 1.8s ease-out infinite; vertical-align: middle; }
+.crazy-dot[hidden] { display: none; }
+@keyframes cz-pulse { to { box-shadow: 0 0 0 7px rgba(111,191,152,0); } }
+
+.crazy-card { width: min(520px, 100%); gap: 14px; overflow: auto; }
+.crazy-body { display: grid; gap: 18px; padding: 2px; }
+
+.cz-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cz-state { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; font-size: 14.5px; }
+.cz-pip { width: 9px; height: 9px; border-radius: 50%; background: #3a3a3e; flex: none; }
+.cz-pip.live { background: var(--good); animation: cz-pulse 1.8s ease-out infinite; }
+.cz-go { padding: 9px 16px; }
+.cz-go:disabled { opacity: .45; cursor: not-allowed; }
+.mini.danger { color: var(--bad); }
+.cz-ended { font-size: 13.5px; color: var(--warn); margin: 0; }
+
+.cz-h { margin: 0 0 8px; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.cz-now { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid var(--chrome-line); border-radius: 12px; background: var(--panel-2); justify-items: start; }
+.cz-now b { font-size: 15px; }
+.cz-now .mini { margin-top: 6px; }
+
+.cz-conds { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.cz-conds li { display: grid; grid-template-columns: 84px 1fr; gap: 10px; font-size: 13.5px; line-height: 1.45; }
+.cz-k { color: var(--muted); }
+.cz-v { min-width: 0; overflow-wrap: anywhere; }
+
+.cz-agents { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cz-agent { display: grid; gap: 5px; padding: 12px 14px; border: 1px solid var(--chrome-line); border-radius: 12px; background: var(--panel-2); }
+.cz-agent.on { border-color: #3a3a40; }
+.cz-role { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cz-agent.on .cz-role { color: var(--accent); }
+.cz-left { font-size: 13px; font-variant-numeric: tabular-nums; }
+.cz-left.ok { color: var(--good); } .cz-left.warn { color: var(--warn); } .cz-left.bad { color: var(--bad); }
+.cz-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.cz-fill { height: 100%; border-radius: inherit; background: var(--good); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+
+.cz-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cz-results li { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: baseline; padding: 8px 10px; border: 1px solid #151515; border-radius: 10px; }
+.cz-results li > .small:nth-of-type(1) { grid-column: 1 / -1; grid-row: 2; overflow-wrap: anywhere; }
+.cz-badge { font-size: 12px; color: var(--muted); }
+.cz-results li.built .cz-badge { color: var(--good); }
+.cz-results li.failed .cz-badge, .cz-results li.blocked .cz-badge { color: var(--bad); }
+.cz-where p { margin: 6px 0 0; overflow-wrap: anywhere; }
+
+@media (max-width: 520px) { .cz-agents { grid-template-columns: 1fr; } .cz-conds li { grid-template-columns: 1fr; gap: 2px; } }
+@media (prefers-reduced-motion: reduce) { .crazy-dot, .cz-pip.live { animation: none; } }
