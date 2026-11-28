@@ -67,7 +67,7 @@ test('vault round trip with the real check_ideas.py: build, record path, idea is
   const vault = await fs.mkdtemp(path.join(os.tmpdir(), 'crazy-'));
   const ideasDir = path.join(vault, 'Crazy Ideas');
   await fs.mkdir(path.join(ideasDir, 'Ideas'), { recursive: true });
-  await fs.copyFile('/Users/srinu/Documents/FRIDAY/FRIDAY/05 Knowledge/Crazy Ideas/check_ideas.py', path.join(ideasDir, 'check_ideas.py')).catch(() => null);
+  if (process.env.CHECK_IDEAS_SCRIPT) await fs.copyFile(process.env.CHECK_IDEAS_SCRIPT, path.join(ideasDir, 'check_ideas.py')).catch(() => null);
   if (!(await fs.access(path.join(ideasDir, 'check_ideas.py')).then(() => true, () => false))) return; // checker not on this machine
   await fs.writeFile(path.join(ideasDir, 'Crazy Ideas.md'), '# x\n<!-- QUEUE:START -->\n<!-- QUEUE:END -->\n');
   const note = (pr) => `---\ntype: crazy-idea\nstatus: idea\nproject_path: \ncaptured: 2026-11-27\npriority: ${pr}\n---\n\n# T\n\n## Log\n- captured\n`;

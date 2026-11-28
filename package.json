@@ -30,7 +30,9 @@
     "server",
     "public",
     ".env.example",
-    "README.md"
+    "README.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md"
   ],
   "license": "UNLICENSED",
   "keywords": [
@@ -42,5 +44,13 @@
     "cursor",
     "dashboard",
     "terminal"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ds1734770-dot/agentic-dashboard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ds1734770-dot/agentic-dashboard/issues"
+  },
+  "homepage": "https://github.com/ds1734770-dot/agentic-dashboard#readme"
 }

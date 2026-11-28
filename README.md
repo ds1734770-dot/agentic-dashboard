@@ -1,167 +1,139 @@
 # Delta
 
-A dashboard where several AI agents co-work on one task, led by a **broker agent**.
+A local dashboard where AI coding agents work together. You describe a task; a **broker agent** plans it, hands the pieces to
+your other agents (Claude Code, Codex, Gemini and more), reviews what they return and merges the result. You can also open
+real terminals for each agent in a project folder (**Cowork**).
+
+Delta runs **on your own computer**. Your files, your agent logins and your threads never leave it.
 
 ```
-You ── dashboard ──► BROKER ──► workers (Claude / ChatGPT / Kimi / Gemini / demo)
-                       ▲  │            │
-                       │  └── plan, review, merge
-                       └──── workers ask the broker for info; the broker fetches it
-                             from another agent and relays it (never direct)
+You ── Delta (localhost:3000) ──► BROKER ──► workers (Claude Code / Codex / Gemini / ...)
+                                     ▲  │            │
+                                     │  └── plan, review, merge
+                                     └──── workers ask the broker; the broker asks another agent and relays (never direct)
 ```
 
-## Install and run
+## Quick start
 
-Needs Node.js 20.12 or newer (https://nodejs.org).
+You need **Node.js 20.12 or newer** ([nodejs.org](https://nodejs.org)) and, for the agents, whichever tools you already use
+(Claude Code, Codex, ...). Delta finds them by itself. No agent installed? The two built-in **Demo agents** need no keys, so you can try everything.
 
 ```bash
+git clone https://github.com/ds1734770-dot/agentic-dashboard.git
+cd agentic-dashboard
 npm install
-npm start               # or: npm run dev   (restarts itself when the code changes)
+npm start          # or: npm run dev   (restarts itself when the code changes)
 ```
 
-Open http://localhost:3000. **The first time, Delta asks you to create your password** (8+ characters, stored hashed in its data folder).
-There is no default password. To manage it yourself, set `DASHBOARD_PASSWORD` in `.env`; `npx delta set-password` changes it later.
-Settings are optional: copy `.env.example` to `.env`.
+Open **http://localhost:3000**. The first time, Delta asks you to **create a password** (8+ characters, stored hashed on your computer). There is no default password.
 
-The `delta` command (`bin/delta.js`) also offers `delta scan` (list agents found), `delta doctor` (check the install) and `delta --help`.
-Data lives in the project folder when you run from a git checkout, otherwise in `~/.delta` (override with `DELTA_HOME`).
+- `npm run doctor` checks the install (Node version, terminals, port, data folder). `npm run scan` lists the agents found.
+- Settings are optional: copy `.env.example` to `.env`.
+- Data (threads, schedules, login) lives in the project folder when you run from a clone, otherwise in `~/.delta` (override with `DELTA_HOME`).
+- macOS and Linux are supported. Windows is untested.
+- If a terminal fails with `posix_spawnp failed`: `chmod +x node_modules/node-pty/prebuilds/*/spawn-helper`. `npm install` compiling `node-pty` needs the Xcode command line tools on macOS (`xcode-select --install`) or `build-essential` on Linux.
 
-The product page is at http://localhost:3000/platform (no sign-in needed). Its animations are vanilla ports of [React Bits](https://reactbits.dev) components in `public/assets/site/`.
-By default only this computer can open the dashboard; set `HOST=0.0.0.0` in `.env` to allow other devices (use a strong password if you do; terminals stay off remotely unless `TERMINALS_ALLOW_REMOTE=1`).
-The two **Demo agents** need no keys, so you can try the whole flow immediately.
-Put `[[ask]]` in a task to watch the broker pause and ask you a question.
+## Sharing Delta with others, without deploying anything
 
-## Agents are found automatically
+Delta is not a hosted service, and it should not become one. **Anyone who can sign in can run commands on the computer it runs on**
+(terminals, Shell, the agents themselves). So there are two safe ways to share it:
 
-On every start (and from **Agents on this computer** in the sidebar, or `delta scan`) Delta looks for AI agents already on the computer:
+**1. Everyone runs their own copy (recommended).** Your friend clones the repo and follows *Quick start* above. They get their own
+password, their own threads, their own agent logins, and everything stays on their machine. Nothing to host, nothing to pay for.
+
+**2. You reach your own Delta from another device (phone, laptop).** Use [Tailscale](https://tailscale.com), a private network
+between your own devices:
+
+```bash
+tailscale serve --bg --https=8443 3000
+# then open  https://<your-mac>.<your-tailnet>.ts.net:8443  on a device signed in to the same Tailscale account
+```
+
+Delta keeps listening on `127.0.0.1` only; Tailscale forwards to it, and the link works only for devices on your tailnet. The phone layout
+(`mobile.css`) kicks in automatically. Folder dialogs open as an in-page list on the phone instead of a Finder window on the Mac.
+
+**What not to do.** Don't open a public tunnel (ngrok, Cloudflare Tunnel, port forwarding) or set `HOST=0.0.0.0` to hand a stranger a link:
+a password is then the only thing between the internet and a shell on your computer. If you must, set a long `DASHBOARD_PASSWORD`,
+keep `TERMINALS_ALLOW_REMOTE` off, and treat every person with the link as someone with access to your machine. Also: Anthropic's terms
+don't allow offering your Claude.ai login to other people, so a friend should sign in to their own Claude/ChatGPT.
+
+## What you get
+
+**Chat**: tasks with the broker's team
+- **New task**: a single input with a `+` for files, plus plain-text choices under it: **Choose folder**, the agents, and the permission mode.
+  Each new task starts with no folder; **Choose folder** opens the regular macOS Finder window (an in-page list on other devices).
+- **Permission mode** (dropdown): **Plan mode** (the broker shows its plan and waits for your OK), **Auto mode** (agents edit files in the folder) or **Bypass permissions** (agents may also run commands). The reply box in an open task has the same dropdown and starts in the mode the task used.
+- **Attach anything**: click `+`, paste, or **drag and drop** photos, PDFs and other files onto the box (up to 20 MB each; program files are refused). Agents read them from Delta's uploads folder.
+- **Threads**: every task is a conversation. Follow up and the same team carries on with the earlier messages and folder remembered. Threads survive a restart.
+- **Live team picture** while it works; when done it folds to one line. The full log and files are under *Technical details*. If the broker needs you, its question appears in the chat.
+- **Composer extras**: `@file` mentions, `/commands` (`/plan /readonly /edit /full /review /undo /commit /test /stop /export /new`), arrow-up prompt history, voice dictation (browsers that support it).
+- **Side panel** (top-right icons, opens as a narrow panel you can drag wider):
+  - **Terminal**: a real shell in the project folder, plus an *Agent output* tab showing what each agent is running.
+  - **Changes**: files created, changed or deleted, as colored diffs. Discard one file or undo a whole message (the folder is checkpointed before each message).
+  - **Files**: browse the project folder and open files. HTML files preview in an isolated frame.
+  - **Git**: status, commit (the broker can write the message), new branch, push.
+  - **Preview**: shows a running localhost app.
+- **Sidebar**: search, pin, rename, archive, delete, folder groups, a "needs you" badge, optional browser notifications, **Schedules** (recurring unattended tasks), **Team knowledge** (what the broker knows about each agent), **Agents on this computer**, **Usage** and **Export** of a thread as Markdown.
+
+**Cowork**: real terminals in a project folder
+- Pick a folder, then open terminals for Shell, Claude Code, Codex, Gemini and more, or **Launch team…** to open several at once.
+- Layouts: tabs, auto grid, side by side, stacked. Maximize, rename, restart or close any terminal. A bar at the bottom sends one prompt to all terminals, the focused one, or one agent type.
+- Terminals keep running when you leave the view or refresh, and re-attach with their recent output. They stop when the Delta server stops.
+- An optional browser and file pane sit next to the terminals.
+
+### Agents are found automatically
+
+On every start (and from **Agents on this computer** or `npm run scan`) Delta looks for AI agents already on your computer:
 
 | Kind | Found | What Delta does with it |
 |---|---|---|
-| Claude Code, Codex, Antigravity | command on PATH | terminals **and** broker workers (subscription login, no API key) |
+| Claude Code, Codex, Antigravity | command on PATH | terminals **and** broker workers (your subscription login, no API key) |
 | Gemini CLI, Cursor Agent, OpenCode | command on PATH | terminals **and** broker workers (one-shot text answers) |
 | Qwen Code, Kimi, Copilot CLI, Amp, Droid, Goose, Aider, Crush, Cline | command on PATH | terminals |
 | Cursor, Windsurf, VS Code, Zed | app / command | listed (editors, not terminal tools) |
 | GLM (Z.ai), Kimi K2, DeepSeek | `ZAI_API_KEY`, `MOONSHOT_API_KEY`, `DEEPSEEK_API_KEY` set | opens Claude Code pointed at that provider |
-| Ollama, LM Studio | running on this computer | lists the local open models (GLM, Qwen, Llama, ...) |
+| Ollama, LM Studio | running locally | lists the local open models |
 
-Discovery only reads: it looks for programs, folders and key *names*, runs `<tool> --version`, and never reads a key's value, logs in for you, or changes another tool's settings.
-The catalog is one file, `server/agents/catalog.js`: add an entry and the new agent appears everywhere.
+Discovery only reads: it looks for programs, folders and key *names*, runs `<tool> --version`, and never reads a key's value or logs in for you.
+**Agents that are missing have an Install button** in the panel. It runs the agent's install command (npm, uv, brew or the vendor's installer) on your computer, as you. The command comes from `server/agents/catalog.js` and must pass a strict allowlist; the browser only sends the agent's name.
+Add a new agent by adding one entry to that catalog.
 
-## Working in a project folder
+### The broker manages the team
 
-On the home page, click **Choose folder** (above the task box) and pick a folder inside your home folder.
-The subscription workers (Claude Code, Codex) then read and edit the real files there; the API agents can only advise.
+Before it plans, the broker reads its **team notes**: which models each agent has, what each is good at and which effort levels it accepts. For every task it decides:
+whether one agent is enough or the work should be split in parallel, whether it needs **research** first, which agent, **model and effort** fit each step, and which **different agent reviews** each step
+(a command-line reviewer opens the real files read-only). Untick *Let the broker choose each agent's model and effort* in the agents menu to use each agent's own default.
+Notes are saved in `data/knowledge.json` (Codex's model list comes from its own CLI; Claude's descriptions from Anthropic's docs when you press *Refresh from official sources*).
 
-- The broker is told what's in the folder and to give parallel subtasks separate files.
-- When the run finishes, **Changes in your folder** lists what was created, modified or deleted.
-- Without a folder, workers use their own folder inside the run (`runs/<id>/agents/<agent>/workspace/`).
-- The whole home folder is refused as too broad. If the folder isn't a git repo, the page warns you, because changes are hard to undo. `git init` first if it matters.
-- Your last folder and agent choices are remembered in the browser.
+### Using your Claude / ChatGPT subscriptions
 
-## Threads: keep chatting with the team
-
-Every task is a conversation. After the team answers, type a follow-up in the box at the bottom and the same team
-carries on, with the earlier messages, results and folder remembered. Simple messages ("thanks", "explain that part")
-are answered by the broker directly without calling any agent. Threads survive a server restart.
-
-While the team works you see a live picture: the broker on top, the agents below, small lights travelling the wires
-(delegating, reporting, asking for information). When the work is done it folds into one line you can expand; the full
-log and files are under "Technical details". If the broker needs you, its question appears in the chat and you answer
-in the same box.
-
-## The broker manages the team
-
-Before it plans, the broker reads its **team notes** (Team tab): which models each agent has, what each is good at,
-and which effort levels they accept. Then, for every task, it decides on its own:
-
-- whether one agent is enough or the work should be split and run in parallel;
-- whether the topic needs **research** first (a research step can use the web, and later steps wait for it);
-- which agent, **model and effort** (low/medium/high…) fit each step: light and quick for simple parts, stronger for hard ones;
-- which **different agent reviews** each step. A command-line reviewer (Claude Code or Codex) opens the real files read-only.
-
-Untick *Let the broker choose each agent's model and effort* (agents menu) to use each agent's own default model instead.
-
-Where the notes come from, all saved in `data/knowledge.json`:
-- **Codex**: the model catalog the Codex CLI downloads from OpenAI for your account (`~/.codex/models_cache.json`).
-- **Claude Code**: model aliases read from the installed CLI; descriptions read from Anthropic's official docs when you press
-  *Refresh from official sources* (a Claude Code call with web tools). Until then they are marked unverified.
-- API agents (Claude/ChatGPT/Kimi/Gemini) use the model set in `.env`; the broker cannot change it.
-If a chosen model is rejected, the agent retries once with its default model.
-
-## Terminal workspace: real terminals in a folder
-
-Click **Terminal workspace** in the sidebar, pick a project folder, then **New terminal** (Shell, Claude Code, Codex, Gemini)
-or **Launch team…** to open several at once. They are real terminals, not simulations.
-
-- Layouts: auto grid, side by side, stacked. Maximize, rename, restart or close any terminal.
-- The bar at the bottom sends one command or prompt to all terminals in the folder, the focused one, or one agent type.
-- Terminals keep running when you leave the view or refresh the page; they re-attach with their recent output.
-  They stop when the dashboard server stops. Exited terminals are cleaned up after 10 minutes.
-- Agent terminals use your logged-in subscriptions (API keys are removed from their environment, like the broker's workers).
-  Dashboard secrets (password, session secret, hook token) are never passed to any terminal.
-- Needs `node-pty` (installed with `npm install`). If a terminal fails with `posix_spawnp failed`, run
-  `chmod +x node_modules/node-pty/prebuilds/*/spawn-helper` (the server also tries to do this itself).
-
-**Security.** A terminal can run any command as you. So: terminals only work while `HOST=127.0.0.1`; for other devices set
-`TERMINALS_ALLOW_REMOTE=1` **and** your own `DASHBOARD_PASSWORD`. Requests from other websites are refused (Origin check),
-the folder must be inside your home folder, and at most 12 terminals run at once. Use a strong password: it is the only thing between a sign-in and a shell on your computer.
-
-## The side panel (top-right icons)
-
-- **Terminals**: the broker on top, one terminal per agent below. Each shows what it is running (the command, tool calls,
-  Codex output), its model, effort and mode (edits files / read-only / no tools / web research).
-- **Changes**: the files the agents created, changed or deleted, as colored diffs.
-- **Files**: browse the project folder and open files. HTML files have a *Preview* that runs in an isolated frame.
-- **Team**: what the broker knows about its agents, with a refresh button.
-
-## Workspace features
-
-- **Stop** (■ button or Esc) kills the running agents. **Plan first** (checkbox or `/plan`) shows the broker's plan and waits for your OK.
-- **Access modes** per task: *Edit files* (default), *Read-only*, *Full access* (agents may also run commands).
-- **Undo**: before each message the folder is checkpointed (up to 5 messages kept, files over 20 MB skipped). In **Changes**, discard one file or undo a whole message.
-- **Git** tab: status, commit (the broker can write the message), new branch, push. Tick *isolated git worktree* when starting a task to work on its own branch (`ad/<id>`) without touching your folder.
-- **Shell** tab: your own terminal in the project folder, with Run tests / Build / Lint buttons and "Ask the team to fix this" on failures. **Preview** tab shows a running localhost app.
-- **Composer**: `@file` mentions, `/commands` (`/plan /readonly /edit /full /review /undo /commit /test /stop /export /new`), image attach or paste, arrow-up prompt history, voice dictation (browsers that support it).
-- **Project** tab: edit `AGENTS.md` / `CLAUDE.md` (agents read them every run) and see calls, time, tokens and cost per agent.
-- **Sidebar**: search, pin, rename, archive, delete, folder groups, "needs you" badge, optional browser notifications, **Schedules** for recurring unattended tasks, **Export** a thread as Markdown.
-
-The Shell tab and Full access let anyone who can log in run commands as you. Keep `HOST` at its default (this computer only) unless you use a strong password.
-
-## How a run works
-
-1. **Plan** – the broker analyzes the task and splits it into subtasks (JSON), assigning each to a worker.
-   If it truly can't proceed it asks you one question (the `needs_human` hook).
-2. **Work** – workers run in parallel where dependencies allow. A worker that needs information replies with
-   `[[REQUEST_INFO from="kimi"]]question[[/REQUEST_INFO]]`; the broker answers from finished work or asks the right agent.
-3. **Review** – the broker approves each result or sends it back once with notes.
-4. **Merge** – the broker combines everything into `final/result.md`.
-
-Every run lives in `runs/<id>/`: `task.md`, `plan.json`, `agents/<agent>/…`, `handoffs/*.json`, `final/result.md`, `log.jsonl`.
-
-## Using your Claude Pro / ChatGPT Plus subscriptions
-
-Two workers run the command-line tools you are logged into, so no API key or API bill is needed:
+Two workers run the command-line tools you are already logged into, so no API key or API bill is needed:
 
 | Worker | Tool | One-time setup |
 |---|---|---|
-| Claude Code (subscription) | `claude -p` | `npm i -g @anthropic-ai/claude-code`, then run `claude` and log in |
-| ChatGPT Codex (subscription) | `codex exec` | `npm i -g @openai/codex`, then run `codex` and choose "Sign in with ChatGPT" |
+| Claude Code | `claude -p` | `npm i -g @anthropic-ai/claude-code`, run `claude` and log in |
+| ChatGPT Codex | `codex exec` | `npm i -g @openai/codex`, run `codex`, choose "Sign in with ChatGPT" |
 
-Restart the dashboard afterwards; the chips turn available. Unlike the API agents, these can read and write files:
-each gets its own folder, `runs/<id>/agents/<agent>/workspace/`, and can read the rest of the run folder.
-Plan / review / merge calls run with no tools (Claude) or a read-only sandbox (Codex).
+(Or press **Install** in *Agents on this computer*.) Your plan's usage limits apply. The **Usage** pills in the sidebar show how much of each plan is used.
+API keys are removed from these tools' environment on purpose, so they bill your subscription, not the API.
 
-Good to know:
-- Your plan's usage limits apply, so long or many runs can hit them. Keep early tasks small.
-- Anthropic's terms don't allow offering Claude.ai login to other people, so keep this dashboard for yourself.
-- Anthropic has announced (then reportedly paused) a change that would bill `claude -p` against a separate monthly credit.
-  Check [the support article](https://support.claude.com/en/articles/15036540-use-the-clau) for the current state.
-- API keys are removed from these two tools' environment so they bill your subscription, not the API.
+### How a run works
 
-## The "Sophia toy" hook
+1. **Plan**: the broker splits the task into subtasks and assigns each to a worker (or asks you one question).
+2. **Work**: workers run in parallel where possible. A worker that needs information asks the broker, which gets it from finished work or another agent.
+3. **Review**: another agent approves each result or sends it back once with notes.
+4. **Merge**: the broker combines everything into `final/result.md`.
 
-Set `NOTIFY_WEBHOOK_URL` and the broker POSTs `{runId, question, replyUrl}` whenever it needs you.
-Reply from any device with:
+Every run lives in `runs/<id>/` (`task.md`, `plan.json`, `agents/…`, `handoffs/*.json`, `final/result.md`, `log.jsonl`).
+
+### Optional: Crazy session
+
+A sidebar button that works through a queue of project ideas kept in a notes vault (Obsidian-style) using whichever of Claude or Codex has more plan room left.
+It needs your own vault with a `check_ideas.py` queue checker; point Delta at it with `CRAZY_IDEAS_DIR` and `CRAZY_PROJECTS_DIR`. Ignore it if you don't have one.
+
+### Reply from another device (webhook)
+
+Set `NOTIFY_WEBHOOK_URL` and the broker POSTs `{runId, question, replyUrl}` whenever it needs you. Answer from anywhere:
 
 ```bash
 curl -X POST "$PUBLIC_URL/api/runs/<runId>/reply" \
@@ -169,22 +141,39 @@ curl -X POST "$PUBLIC_URL/api/runs/<runId>/reply" \
   -d '{"answer":"Beginners"}'
 ```
 
+## Security
+
+- By default **only this computer** can open Delta. Other websites can't call it (Origin check); login attempts are rate-limited; the password is stored as a salted hash.
+- Terminals run only while `HOST=127.0.0.1`; for other devices set `TERMINALS_ALLOW_REMOTE=1` **and** a strong `DASHBOARD_PASSWORD`.
+- Chosen folders must be inside your home folder (the whole home folder is refused as too broad); at most 12 terminals run at once.
+- Dashboard secrets (password, session secret, hook token) are never passed to a terminal or agent.
+- **Bypass permissions**, Shell and terminals let whoever is signed in run commands as you. See also [SECURITY.md](SECURITY.md) and [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md).
+
 ## Where to customize
 
 | Want to change… | Edit |
 |---|---|
 | Broker personality / rules | `BROKER_SYSTEM` in `server/broker.js` |
-| Add or change an agent, default models | `server/agents/index.js` |
+| Add or change an agent, default models | `server/agents/catalog.js`, `server/agents/index.js` |
 | Limits (subtasks, retries, info requests) | `server/config.js` |
 | Look and feel | `public/assets/style.css` (colors are variables at the top), `public/app.html` |
-| What the broker knows / how it manages | `server/knowledge.js`, planning text in `server/broker.js` |
-| Side panel (terminals, changes, files, team) | `public/assets/pane.js` |
-| Terminal workspace (server / browser) | `server/terminals.js` / `public/assets/terminals.js` |
-| Folder rules (what may be chosen) | `server/folders.js` |
+| What the broker knows | `server/knowledge.js` |
+| Side panel / task terminal | `public/assets/pane.js`, `task-terminal.js`, `task-panels.css` |
+| Cowork terminals (server / browser) | `server/terminals.js` / `public/assets/terminals.js` |
+| Folder rules | `server/folders.js` |
 
-## Current limits (good next steps)
+## Development
 
-- The API agents only chat: they return text that the server saves as files. The subscription workers above can use
-  file tools; running commands (Bash) is off by default for Claude Code — enable it with `CLAUDE_CLI_TOOLS`.
-- Antigravity has no public API that I know of; Gemini stands in for it.
-- One login from `.env`; add real user accounts when you need more than one person.
+```bash
+npm test        # 26 tests, no network or real agents needed
+npm run dev     # restart on changes
+```
+
+CI runs the tests on Linux and macOS (Node 20, 22, 24). See [CONTRIBUTING.md](CONTRIBUTING.md). The `demos/` folder holds design experiments and is not part of the app.
+
+## Known limits
+
+- The API agents (Claude/ChatGPT/Kimi/Gemini keys) only chat; the subscription workers and CLI agents are the ones that edit files. Running commands is off for Claude Code unless you pick Bypass permissions or set `CLAUDE_CLI_TOOLS`.
+- Antigravity has no public API, so Gemini stands in as a broker worker.
+- One account per install; there are no user roles. It is a personal tool, not a team server.
+- Not tested on Windows or on a clean machine other than the author's.

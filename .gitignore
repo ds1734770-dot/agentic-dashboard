@@ -4,3 +4,8 @@ runs/
 .DS_Store
 data/
 .taste-skill/
+
+.claude/
+*.log
+.vscode/
+.idea/

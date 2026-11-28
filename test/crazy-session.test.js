@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-const SCRIPT = '/Users/srinu/Documents/FRIDAY/FRIDAY/05 Knowledge/Crazy Ideas/check_ideas.py';
+// Needs your own Crazy Ideas vault's queue checker: CHECK_IDEAS_SCRIPT=/path/to/check_ideas.py npm test (skipped otherwise)
+const SCRIPT = process.env.CHECK_IDEAS_SCRIPT || '';
 const hasChecker = await fs.access(SCRIPT).then(() => true, () => false);
 
 test('session: builds ideas in order, records paths, picks roles from limits, stops when the queue is empty', { skip: !hasChecker }, async () => {
