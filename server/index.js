@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import { execFile } from 'node:child_process';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +12,7 @@ import { installJobs, startInstall, withInstallInfo } from './installer.js';
 import { buildAgents, pickBroker, publicAgentInfo } from './agents/index.js';
 import { createRun, rehydrateRun, sendMessage } from './broker.js';
 import { gitInfo, registerFeatures } from './features.js';
+import { pickFolder } from './folderDialog.js';
 import { listFolders, listProjectFiles, resolveProjectFolder } from './folders.js';
 import { loadKnowledge, refreshKnowledge } from './knowledge.js';
 import { registerTerminals } from './terminals.js';
@@ -128,24 +128,23 @@ app.get('/api/fs/list', requireAuth, async (req, res) => {
   }
 });
 
-// ---- native macOS Finder folder dialog (opens on the computer running the dashboard)
+// ---- the computer's own folder dialog (Finder on macOS, the Explorer folder window on Windows), opened on the
+// computer running the dashboard. Anything else gets { unsupported } and the browser shows its in-page folder list.
 let picking = false;
 app.post('/api/fs/pick', requireAuth, async (req, res) => {
   const local = ['127.0.0.1', '::1', 'localhost'].includes(config.host);
-  // The Finder window opens on THIS Mac, so only offer it to a browser that is on this Mac. A phone reaching the
+  // The window opens on THIS computer, so only offer it to a browser that is on this computer. A phone reaching the
   // dashboard through Tailscale / a proxy arrives from loopback too, but with a forwarded header and a non-local Host.
   const hostName = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
   const sameMachine = ['localhost', '127.0.0.1', '::1'].includes(hostName) && !req.headers['x-forwarded-for'] && !req.headers['tailscale-user-login'];
-  if (process.platform !== 'darwin' || !local || !sameMachine) return res.json({ unsupported: true });
+  if (!['darwin', 'win32'].includes(process.platform) || !local || !sameMachine) return res.json({ unsupported: true });
   if (picking) return res.status(409).json({ error: 'A folder window is already open.' });
   picking = true;
-  const script = `tell application "System Events" to activate\nPOSIX path of (choose folder with prompt "Choose a project folder" default location (POSIX file "${os.homedir()}"))`;
-  execFile('osascript', ['-e', script], { timeout: 5 * 60_000 }, async (err, stdout) => {
-    picking = false;
-    if (err) return res.json(/-128|cancel/i.test(String(err.message)) ? { cancelled: true } : { unsupported: true });
-    try { res.json({ path: await resolveProjectFolder(stdout.trim().replace(/\/$/, '')) }); }
-    catch (e) { res.status(400).json({ error: e.message }); }
-  });
+  let r;
+  try { r = await pickFolder({ startDir: os.homedir() }); } finally { picking = false; }
+  if (!r.path) return res.json(r);
+  try { res.json({ path: await resolveProjectFolder(r.path) }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
 });
 
 // ---- the broker's memory of its team (models, strengths, effort levels)
