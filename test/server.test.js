@@ -139,7 +139,9 @@ test('board remembers a closed agent and its project, and can reopen it', { time
     const ws = new WebSocket(`${base.replace('http:', 'ws:')}/ws/term?id=${id}`, { headers: { cookie, origin: base } });
     const timeout = setTimeout(() => { ws.close(); reject(new Error('no output')); }, 6000);
     let out = '';
-    ws.on('open', () => ws.send(JSON.stringify({ t: 'size', c: 200, r: 20 })));
+    // The PTY's own size: a different width would (by design) drop the agent's earlier output, and the fake prints its
+    // ARGS line before this socket attaches, so on a fast machine the line would be gone.
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'size', c: 100, r: 30 })));
     ws.on('message', (raw) => { const m = JSON.parse(String(raw)); if (m.t === 'out') out += m.d; if (/ARGS:.*\r?\n/.test(out)) { clearTimeout(timeout); ws.close(); resolve(out); } });
     ws.on('error', reject);
   });

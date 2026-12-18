@@ -199,13 +199,12 @@ if (cmd === 'launch') {
   try { if (fs.statSync(log).size > 5 * 1024 * 1024) fs.renameSync(log, `${log}.old`); } catch { /* no log yet */ }
   const fd = fs.openSync(log, 'a');
   fs.writeSync(fd, `\n--- ${new Date().toISOString()} starting Delta ${pkg.version} (node ${process.versions.node})\n`);
-  // macOS/Linux: its own session, so closing the terminal (or the app script ending) does not stop it.
-  // Windows: not "detached" (that would give it no console at all, and every program it starts without windowsHide,
-  // like git, would flash a console window). It shares this launcher's console instead, which is why the Delta icon
-  // (launch.ps1) starts the launcher with Start-Process -WindowStyle Hidden: a console of its own that nobody sees.
-  // A Windows child outlives its parent anyway.
+  // Detached on every OS. macOS/Linux: its own session, so closing the terminal (or the app script ending) does not stop it.
+  // Windows: Node puts a non-detached child in a job object that is killed when this launcher exits, so without it the
+  // server died a moment after the icon was clicked (caught by CI). Detached, it has no console; every program the server
+  // starts therefore passes windowsHide (launchSpec in server/platform.js, git in features.js) so no console window flashes.
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--no-open'], {
-    cwd: os.homedir(), env: process.env, stdio: ['ignore', fd, fd], detached: process.platform !== 'win32', windowsHide: true,
+    cwd: os.homedir(), env: process.env, stdio: ['ignore', fd, fd], detached: true, windowsHide: true,
   });
   let exited = null;
   child.once('exit', (code) => { exited = code ?? 1; });

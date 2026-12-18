@@ -50,7 +50,7 @@ export async function readQueue(ideasDir) {
   await fs.access(script).catch(() => { throw new Error(`check_ideas.py was not found in ${ideasDir}`); });
   let out;
   try {
-    out = (await exec('python3', [script], { cwd: ideasDir, timeout: 30_000 })).stdout;
+    out = (await exec('python3', [script], { cwd: ideasDir, timeout: 30_000, windowsHide: true })).stdout;
   } catch (err) {
     throw new Error(`check_ideas.py failed: ${String(err.stderr || err.message).trim().slice(-300)}`);
   }

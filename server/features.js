@@ -15,7 +15,7 @@ const BODY_CAP = 100_000;
 
 function git(cwd, args, { timeout = 30_000, input } = {}) {
   return new Promise((resolve) => {
-    const child = execFile('git', args, { cwd, timeout, maxBuffer: 8_000_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'true' } }, (err, stdout, stderr) => {
+    const child = execFile('git', args, { cwd, timeout, windowsHide: true, maxBuffer: 8_000_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'true' } }, (err, stdout, stderr) => {
       resolve({ ok: !err, code: err?.code ?? 0, out: String(stdout || ''), err: String(stderr || err?.message || '') });
     });
     if (input != null) child.stdin.end(input);
