@@ -3,8 +3,10 @@
 // Safety: the browser only sends an agent id. The command is taken from Delta's own catalog (server/agents/catalog.js)
 // and must also match a strict allowlist below, so nothing the browser or a web page sends can ever become a shell command.
 // It runs as the current user (no sudo), in a login shell so npm / brew / uv are found, with the dashboard's secrets removed.
+// On Windows only the `npm i -g` entries can run (curl | bash, brew and the rest are macOS/Linux commands).
 import { spawn } from 'node:child_process';
 import { CATALOG, LOCAL_SERVERS } from './agents/catalog.js';
+import { findBinary, killTree, spawnProgram } from './platform.js';
 
 const SAFE = [
   /^npm i -g [@\w./-]+$/,
@@ -21,13 +23,20 @@ export function installCommandFor(def) {
   return SAFE.some((re) => re.test(cmd)) ? cmd : '';
 }
 
+const NPM_GLOBAL = /^npm i -g /;
+/** Can this computer run the install command itself? Windows: only `npm i -g ...`. */
+export function canInstallHere(def, platform = process.platform) {
+  const cmd = installCommandFor(def);
+  return Boolean(cmd) && (platform !== 'win32' || NPM_GLOBAL.test(cmd));
+}
+
 const defs = () => [...CATALOG.filter((d) => d.group === 'cli'), ...LOCAL_SERVERS];
 const findDef = (id) => defs().find((d) => d.id === id);
 
 /** Mark each not-yet-installed agent in a scan result with whether Delta can install it itself. */
 export function withInstallInfo(scan) {
   if (!scan) return scan;
-  const mark = (item) => ({ ...item, canInstall: !item.installed && Boolean(installCommandFor(findDef(item.id))), job: jobs.get(item.id) ? publicJob(jobs.get(item.id)) : null });
+  const mark = (item) => ({ ...item, canInstall: !item.installed && canInstallHere(findDef(item.id)), job: jobs.get(item.id) ? publicJob(jobs.get(item.id)) : null });
   return { ...scan, agents: scan.agents.map(mark), localServers: scan.localServers.map(mark) };
 }
 
@@ -42,18 +51,25 @@ export function startInstall(id, { env = process.env, onDone = async () => true 
   if (!def) throw Object.assign(new Error('Unknown agent.'), { status: 404 });
   if (!cmd) throw Object.assign(new Error(`${def.label} can't be installed automatically. Use the Download link instead.`), { status: 400 });
   if (jobs.get(id)?.state === 'running') return publicJob(jobs.get(id));
-  if (process.platform === 'win32') throw Object.assign(new Error('One-click install is available on macOS and Linux.'), { status: 400 });
+  const win = process.platform === 'win32';
+  if (win && !canInstallHere(def, 'win32')) throw Object.assign(new Error(`${def.label} can't be installed from Delta on Windows (its installer is a macOS/Linux command). Install it from ${def.site || 'its website'}, then scan again.`), { status: 400 });
+  const npm = win ? findBinary('npm') : null;
+  if (win && !npm) throw Object.assign(new Error(`npm is not installed on this computer, so ${def.label} can't be installed yet. Install Node.js (it includes npm) first.`), { status: 400 });
 
   const tool = cmd.split(' ')[0];
   const script = `command -v ${tool} >/dev/null 2>&1 || { echo "${tool} is not installed on this computer, so ${def.label} can't be installed yet. Install ${tool} first."; exit 127; }\n${cmd}`;
   const clean = Object.fromEntries(Object.entries(env).filter(([k]) => !SECRET_ENV.test(k)));
   const job = { state: 'running', log: `$ ${cmd}\n`, message: '' };
   jobs.set(id, job);
-  const child = spawn('/bin/bash', ['-lc', script], { env: { ...clean, NONINTERACTIVE: '1', CI: '1', HOMEBREW_NO_AUTO_UPDATE: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const childEnv = { ...clean, NONINTERACTIVE: '1', CI: '1', HOMEBREW_NO_AUTO_UPDATE: '1' };
+  // Windows: npm.cmd with the allowlisted words (no shell metacharacters can get through the SAFE patterns above).
+  const child = win
+    ? spawnProgram(npm, cmd.split(' ').slice(1), { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawn('/bin/bash', ['-lc', script], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
   const add = (b) => { job.log = (job.log + b).slice(-6000); };
   child.stdout.on('data', add);
   child.stderr.on('data', add);
-  const timer = setTimeout(() => { job.message = 'Timed out after 10 minutes.'; child.kill('SIGTERM'); }, 10 * 60_000);
+  const timer = setTimeout(() => { job.message = 'Timed out after 10 minutes.'; killTree(child, 'SIGTERM'); }, 10 * 60_000);
   const fail = (message) => { job.state = 'failed'; job.message = message; };
   child.on('error', (err) => { clearTimeout(timer); fail(err.message); });
   child.on('close', async (code) => {

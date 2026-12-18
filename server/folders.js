@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { isInside, samePath } from './platform.js';
 
 const HOME = os.homedir();
 const IGNORE = new Set([
@@ -16,7 +17,8 @@ const homeReal = () => (homeRealPromise ??= fs.realpath(HOME).catch(() => HOME))
 
 async function resolveInsideHome(input) {
   const raw = String(input || '').trim();
-  const expanded = raw === '~' || raw.startsWith('~/') ? path.join(HOME, raw.slice(1)) : raw;
+  const tilde = raw === '~' || raw.startsWith('~/') || (process.platform === 'win32' && raw.startsWith('~\\'));
+  const expanded = tilde ? path.join(HOME, raw.slice(1)) : raw;
   if (!path.isAbsolute(expanded)) throw new Error('Folder must be an absolute path.');
   let real;
   try {
@@ -26,7 +28,8 @@ async function resolveInsideHome(input) {
   }
   if (!(await fs.stat(real)).isDirectory()) throw new Error('That path is not a folder.');
   const home = await homeReal();
-  if (real !== home && !real.startsWith(home + path.sep)) throw new Error('For safety, the folder must be inside your home folder.');
+  // Windows compares case-insensitively: C:\Users\Ann and c:\users\ann are the same folder.
+  if (!isInside(real, home)) throw new Error('For safety, the folder must be inside your home folder.');
   return real;
 }
 
@@ -34,7 +37,7 @@ async function resolveInsideHome(input) {
 export async function resolveProjectFolder(input) {
   if (!String(input || '').trim()) return null;
   const real = await resolveInsideHome(input);
-  if (real === (await homeReal())) throw new Error('Pick a project folder inside your home folder, not the home folder itself.');
+  if (samePath(real, await homeReal())) throw new Error('Pick a project folder inside your home folder, not the home folder itself.');
   return real;
 }
 
@@ -54,7 +57,8 @@ export async function listFolders(input) {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
     .slice(0, 500);
   const isGit = await fs.access(path.join(dir, '.git')).then(() => true, () => false);
-  return { path: dir, parent: dir === home ? null : path.dirname(dir), isHome: dir === home, isGit, dirs };
+  const isHome = samePath(dir, home);
+  return { path: dir, parent: isHome ? null : path.dirname(dir), isHome, isGit, dirs };
 }
 
 /** A short text tree (2 levels) so the broker knows what's in the project. */

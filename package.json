@@ -5,9 +5,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --env-file-if-exists=.env server/index.js",
-    "dev": "node --watch --env-file-if-exists=.env server/index.js",
-    "test": "node --test \"test/*.test.js\"",
+    "start": "node bin/delta.js --no-open",
+    "dev": "node --watch bin/delta.js --no-open",
+    "test": "node --test test/*.test.js",
     "scan": "node bin/delta.js scan",
     "doctor": "node bin/delta.js doctor"
   },

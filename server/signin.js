@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { findBinary, launchSpec } from './platform.js';
 
 const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
 const MAX_MS = 15 * 60_000;      // device codes expire after 15 minutes
@@ -63,7 +64,12 @@ export function createSignin({ spawnImpl = spawn, onDone = () => {}, now = Date.
     const PATH = [process.env.PATH, path.join(os.homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(path.delimiter);
     let child;
     try {
-      child = spawnImpl(spec.cmd, spec.args, { env: { ...process.env, PATH, NO_COLOR: '1', FORCE_COLOR: '0' }, stdio: ['pipe', 'pipe', 'pipe'] });
+      const opts = { env: { ...process.env, PATH, NO_COLOR: '1', FORCE_COLOR: '0' }, stdio: ['pipe', 'pipe', 'pipe'] };
+      if (process.platform === 'win32') {
+        // Windows: spawn() does not try claude.cmd for a bare `claude`, and a .cmd needs launchSpec (see platform.js).
+        const l = launchSpec(findBinary(spec.cmd) || spec.cmd, spec.args);
+        child = spawnImpl(l.file, l.args, { ...opts, ...l.options });
+      } else child = spawnImpl(spec.cmd, spec.args, opts);
     } catch (err) {
       settle(provider, s, 'failed', `Could not start ${spec.cmd}: ${err.message}`);
       return view(s);

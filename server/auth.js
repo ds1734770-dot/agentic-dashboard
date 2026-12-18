@@ -101,7 +101,7 @@ function tooManyAttempts(ip) {
 const cookie = (req, value, maxAge) => `${COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${req.secure ? '; Secure' : ''}`;
 
 export function loginHandler(req, res) {
-  if (setupRequired()) return res.status(409).json({ error: 'Create your password first.', setupRequired: true });
+  if (setupRequired()) return res.status(409).json({ error: 'Create your account first.', setupRequired: true });
   if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Too many attempts. Wait a minute.' });
   const { username, password } = req.body || {};
   const passOk = typeof password === 'string' && (config.envPassword ? safeEqual(password, config.envPassword) : checkHash(password, stored.hash));
@@ -124,17 +124,26 @@ export function isLocalRequest(req) {
   return LOCAL_HOSTS.has(host) && !req.headers['x-forwarded-for'] && !req.headers['tailscale-user-login'];
 }
 
-export const authState = (_req, res) => res.json({ setupRequired: setupRequired(), user: config.user });
+// `userFixed`: DASHBOARD_USER pins the username, so the setup form shows it instead of asking for one.
+export const authState = (_req, res) => res.json({ setupRequired: setupRequired(), user: config.user, userFixed: Boolean(process.env.DASHBOARD_USER) });
 
-/** First-run: choose the password. Allowed once, and only from this computer, so a stranger can't claim a shared install. */
+const USERNAME_RE = /^[\p{L}\p{N}._@-]{1,40}$/u;
+export const validUsername = (u) => USERNAME_RE.test(u);
+
+/** First-run: create the account (username + password). Allowed once, and only from this computer, so a stranger can't claim a shared install. */
 export function setupHandler(req, res) {
-  if (!setupRequired()) return res.status(409).json({ error: 'A password is already set.' });
-  if (!isLocalRequest(req)) return res.status(403).json({ error: 'Open Delta on the computer it is installed on to create the password.' });
-  if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Too many attempts. Wait a minute.' });
-  const { username, password } = req.body || {};
-  const user = String(username || config.user).trim().slice(0, 40) || 'admin';
+  if (!setupRequired()) return res.status(409).json({ error: 'An account already exists. Sign in instead.' });
+  if (!isLocalRequest(req)) return res.status(403).json({ error: 'Open Delta on the computer it is installed on to create your account.' });
+  // Shape checks come before the attempt counter: they reveal nothing, and a typo shouldn't burn the minute's attempts.
+  const { username, password, confirm } = req.body || {};
+  const user = typeof username === 'string' ? username.trim() : '';
+  if (!user) return res.status(400).json({ error: 'Pick a username.' });
+  if (!USERNAME_RE.test(user)) return res.status(400).json({ error: 'Usernames are 1–40 letters, numbers, dots, dashes, underscores or @.' });
+  if (process.env.DASHBOARD_USER && user !== config.user) return res.status(400).json({ error: `This install's username is fixed to "${config.user}" (DASHBOARD_USER).` });
   if (typeof password !== 'string' || password.length < 8) return res.status(400).json({ error: 'Use at least 8 characters.' });
   if (password.length > 200) return res.status(400).json({ error: 'That password is too long.' });
+  if (confirm !== undefined && confirm !== password) return res.status(400).json({ error: "The two passwords don't match." });
+  if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Too many attempts. Wait a minute.' });
   try { setPassword(password, user); } catch { return res.status(500).json({ error: "Couldn't save the password. Check that Delta can write to its data folder." }); }
   res.setHeader('Set-Cookie', cookie(req, makeToken(user), MAX_AGE_SECONDS));
   res.json({ ok: true });

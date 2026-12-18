@@ -34,8 +34,8 @@
 
       <div>
         <!-- React Bits: SplitText -->
-        <h1 data-split>Back to mission control.</h1>
-        <p class="lede">Your squad kept the lights on. Sign in and tell the broker what we're shipping today.</p>
+        <h1 data-split id="story-title">Back to mission control.</h1>
+        <p class="lede" id="story-lede">Your squad kept the lights on. Sign in and tell the broker what we're shipping today.</p>
         <!-- React Bits: LatticeLoader status chips -->
         <div class="squad-row" aria-label="Agents ready">
           <span class="squad-chip" style="--c:#d4ff3a"><span class="lattice" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Broker</span>
@@ -60,12 +60,12 @@
             <span class="status"><span class="lattice" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="greet">Broker online</span></span>
             <!-- React Bits: DecryptedText -->
             <h2 id="title">Sign in</h2>
-            <p>Lead your team of agents.</p>
+            <p id="subtitle">Lead your team of agents.</p>
           </div>
 
           <label class="field">
-            <input name="username" autocomplete="username" autofocus required placeholder=" " spellcheck="false" autocapitalize="off">
-            <span>Username</span>
+            <input name="username" autocomplete="username" autofocus required placeholder=" " spellcheck="false" autocapitalize="off" maxlength="40">
+            <span id="username-label">Username</span>
           </label>
           <label class="field">
             <input id="password" name="password" type="password" autocomplete="current-password" required placeholder=" ">
@@ -73,6 +73,12 @@
             <button type="button" class="peek" id="peek" aria-label="Show password" aria-pressed="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
+          </label>
+
+          <!-- First run only: login.js shows it when the account is being created -->
+          <label class="field" id="confirm-field" hidden>
+            <input id="confirm" name="confirm" type="password" autocomplete="new-password" placeholder=" " disabled>
+            <span>Confirm password</span>
           </label>
 
           <p id="error" class="auth-error" role="alert"></p>
@@ -85,7 +91,7 @@
           </button>
 
           <div class="auth-meta">
-            <span>Press <kbd>↵</kbd> to sign in</span>
+            <span id="enter-hint">Press <kbd>↵</kbd> to sign in</span>
             <a href="/platform" class="final-alt">What's Delta?</a>
           </div>
         </div>

@@ -2,40 +2,12 @@
 // already logged into on this machine (Claude Pro/Max, ChatGPT Plus/Pro), instead of the paid APIs.
 // They stream what they are doing (tool calls, commands) so the dashboard can show live terminals,
 // and the broker can choose a model and effort level for each job.
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { findBinary, killTree, spawnProgram } from '../platform.js';
 
-/** Find a command-line tool: explicit path from .env, else PATH plus a few usual install folders. */
-export function findBinary(name, override) {
-  const home = os.homedir();
-  // `npm i -g` puts tools next to the node binary. That folder is not always on PATH
-  // (e.g. when ~/.local/bin only holds symlinks to node/npm), so search it explicitly.
-  const nodeDirs = [path.dirname(process.execPath)];
-  try { nodeDirs.push(path.dirname(fs.realpathSync(process.execPath))); } catch { /* ignore */ }
-  const candidates = override
-    ? [override]
-    : [
-        ...(process.env.PATH || '').split(path.delimiter),
-        ...nodeDirs,
-        path.join(home, '.local', 'bin'),
-        path.join(home, '.claude', 'local'),
-        path.join(home, '.npm-global', 'bin'),
-        '/opt/homebrew/bin',
-        '/usr/local/bin',
-      ].filter(Boolean).map((dir) => path.join(dir, name));
-  return (
-    candidates.find((p) => {
-      try {
-        fs.accessSync(p, fs.constants.X_OK);
-        return fs.statSync(p).isFile();
-      } catch {
-        return false;
-      }
-    }) || null
-  );
-}
+// Finding a tool lives in platform.js (PATHEXT, %APPDATA%\npm ... on Windows); re-exported for existing importers.
+export { findBinary };
 
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
 const stripAnsi = (s) => s.replace(ANSI, '');
@@ -67,7 +39,10 @@ function runCli({ bin, args, cwd, label, dropEnv, timeoutMs = 10 * 60_000, signa
     const env = { ...process.env };
     for (const key of dropEnv) delete env[key];
 
-    const child = spawn(bin, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let child;
+    try {
+      child = spawnProgram(bin, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) { return reject(new Error(`${label} could not start: ${e.message}`)); } // Windows: a prompt cmd.exe can't carry
     const cap = 4_000_000;
     let out = '';
     let err = '';
@@ -77,10 +52,10 @@ function runCli({ bin, args, cwd, label, dropEnv, timeoutMs = 10 * 60_000, signa
     child.stderr.on('data', (d) => { if (err.length < cap) err += d; se.push(String(d)); });
 
     let stopped = false;
-    const onAbort = () => { stopped = true; child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 3000).unref(); };
+    const onAbort = () => { stopped = true; killTree(child, 'SIGTERM'); setTimeout(() => killTree(child, 'SIGKILL'), 3000).unref(); };
     signal?.addEventListener('abort', onAbort, { once: true });
     const timer = setTimeout(() => {
-      child.kill('SIGTERM');
+      killTree(child, 'SIGTERM');
       reject(new Error(`${label} timed out after ${Math.round(timeoutMs / 60_000)} minutes`));
     }, timeoutMs);
     child.on('error', (e) => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); reject(new Error(`${label} could not start: ${e.message}`)); });
@@ -361,10 +336,11 @@ export function antigravityCliAgent({ bin }) {
 /** Models available to your Antigravity account, from `agy models` (lines: "<id>\t<label>"). */
 export function listAntigravityModels(bin) {
   return new Promise((resolve) => {
-    const child = spawn(bin, ['models'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let child;
+    try { child = spawnProgram(bin, ['models'], { stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return resolve([]); }
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
-    const t = setTimeout(() => child.kill('SIGKILL'), 20_000);
+    const t = setTimeout(() => killTree(child, 'SIGKILL'), 20_000);
     child.on('error', () => { clearTimeout(t); resolve([]); });
     child.on('close', () => {
       clearTimeout(t);

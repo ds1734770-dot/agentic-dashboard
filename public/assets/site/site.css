@@ -446,6 +446,7 @@ pre .ok { color: var(--lime); } pre .bad { color: #ff6a5c; } pre .cmd { color: v
 .auth-head h2 { font-size: 34px; margin-top: 8px; min-height: 1.05em; }
 .auth-head p { margin: 0; color: var(--copy); font-size: 14.5px; }
 .field { position: relative; display: block; }
+.field[hidden] { display: none; }
 .field input { width: 100%; height: 58px; padding: 22px 46px 6px 16px; border-radius: 14px; border: 1px solid #ffffff17; background: #ffffff08; color: var(--ink); font: 500 15.5px var(--font); outline: none; transition: border-color .2s var(--ease-out), background .2s var(--ease-out), box-shadow .2s var(--ease-out); }
 .field input:hover { background: #ffffff0d; }
 .field input:focus { border-color: #d4ff3a99; background: #d4ff3a08; box-shadow: 0 0 0 4px #d4ff3a1a; }

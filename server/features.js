@@ -8,6 +8,7 @@ import { config, DATA_DIR, ROOT } from './config.js';
 import { requireAuth } from './auth.js';
 import { saveRunMeta, stopRun } from './broker.js';
 import { listProjectFiles, resolveProjectFolder, restoreFromCheckpoint } from './folders.js';
+import { killTree } from './platform.js';
 
 const validId = (id) => /^[\w-]+$/.test(id);
 const BODY_CAP = 100_000;
@@ -135,6 +136,12 @@ export function registerFeatures(app, { getRun, runs, agents, startRun }) {
 
   // ---------------------------------------------------------------- shell + tests
   const procs = new Map(); // sid -> child
+  const win = process.platform === 'win32';
+  // Stop the command and everything it started: its process group on macOS/Linux, `taskkill /T` on Windows.
+  const stopTree = (child) => {
+    if (win) return killTree(child);
+    try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); }
+  };
   app.get('/api/runs/:id/scripts', requireAuth, withRun(async (_req, res, run) => {
     let scripts = {};
     try { scripts = JSON.parse(await fs.readFile(path.join(run.folder, 'package.json'), 'utf8')).scripts || {}; } catch { /* no package.json */ }
@@ -147,7 +154,11 @@ export function registerFeatures(app, { getRun, runs, agents, startRun }) {
     if (!cmd) return res.status(400).json({ error: 'Type a command first.' });
     if ([...procs.values()].filter((p) => p.runId === run.id).length >= 3) return res.status(409).json({ error: 'Three commands are already running. Stop one first.' });
     const sid = crypto.randomBytes(3).toString('hex');
-    const child = spawn(process.env.SHELL || '/bin/sh', ['-c', cmd], { cwd: run.folder, env: { ...process.env, FORCE_COLOR: '0', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const opts = { cwd: run.folder, env: { ...process.env, FORCE_COLOR: '0', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] };
+    // Windows: cmd.exe /d /s /c "<cmd>" (what shell: true does). No detached group there: it would open a console window.
+    const child = win
+      ? spawn(cmd, { ...opts, shell: true, windowsHide: true })
+      : spawn(process.env.SHELL || '/bin/sh', ['-c', cmd], { ...opts, detached: true });
     procs.set(sid, { child, runId: run.id });
     run.emit('shell_start', cmd, { sid, cmd });
     let sent = 0;
@@ -163,7 +174,7 @@ export function registerFeatures(app, { getRun, runs, agents, startRun }) {
     };
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
-    const kill = () => { try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); } };
+    const kill = () => stopTree(child);
     const limit = setTimeout(kill, 10 * 60_000);
     child.on('close', (code, signal) => {
       clearTimeout(limit);
@@ -179,7 +190,7 @@ export function registerFeatures(app, { getRun, runs, agents, startRun }) {
   app.post('/api/runs/:id/exec/:sid/stop', requireAuth, withRun((req, res) => {
     const p = procs.get(req.params.sid);
     if (!p) return res.status(404).json({ error: 'That command is not running.' });
-    try { process.kill(-p.child.pid, 'SIGTERM'); } catch { p.child.kill('SIGTERM'); }
+    stopTree(p.child);
     res.json({ ok: true });
   }));
 

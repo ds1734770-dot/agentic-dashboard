@@ -10,11 +10,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { findBinary } from './agents/cli.js';
+import { defaultShell, launchSpec, quoteWinArg, readCmdShim } from './platform.js';
 import { CATALOG, OPEN_MODELS } from './agents/catalog.js';
 import { openModelLaunch } from './discovery.js';
 import { isAuthed, requireAuth } from './auth.js';
 import { config } from './config.js';
 import { resolveProjectFolder } from './folders.js';
+import { ledger, claudeSessionExists, claudeTitle } from './ledger.js';
 
 const MAX_TERMINALS = 12;
 const MAX_BUFFER = 200_000; // chars of recent output replayed when you re-attach
@@ -59,13 +61,16 @@ let ptyModule = null;
 async function loadPty() {
   if (ptyModule) return ptyModule;
   // npm sometimes drops the executable bit on node-pty's helper (then spawn fails with "posix_spawnp failed").
-  try {
-    const dir = path.join(path.dirname(fileURLToPath(import.meta.resolve('node-pty'))), '..', 'prebuilds');
-    for (const d of fs.readdirSync(dir)) {
-      const helper = path.join(dir, d, 'spawn-helper');
-      if (fs.existsSync(helper)) fs.chmodSync(helper, 0o755);
-    }
-  } catch { /* not fatal */ }
+  // Windows has no spawn-helper and no execute bit.
+  if (process.platform !== 'win32') {
+    try {
+      const dir = path.join(path.dirname(fileURLToPath(import.meta.resolve('node-pty'))), '..', 'prebuilds');
+      for (const d of fs.readdirSync(dir)) {
+        const helper = path.join(dir, d, 'spawn-helper');
+        if (fs.existsSync(helper)) fs.chmodSync(helper, 0o755);
+      }
+    } catch { /* not fatal */ }
+  }
   const m = await import('node-pty');
   ptyModule = m.default || m;
   return ptyModule;
@@ -107,27 +112,54 @@ const publicInfo = (s) => {
   };
 };
 
-async function spawnSession({ kind, cwd, title }) {
+/** Claude Code (and the open models that run through it) keep a conversation per session id we choose. */
+const isClaudeFamily = (def) => def.bins?.[0] === 'claude';
+/** Can the conversation itself be picked back up, or does the agent only start again in the same folder? */
+const continuesConversation = (kind) => (KINDS[kind] ? isClaudeFamily(KINDS[kind]) || kind === 'codex' : false);
+
+async function spawnSession({ kind, cwd, title, prompt, resume }) {
+  let old = null;
+  if (resume) {
+    old = ledger.get(String(resume));
+    if (!old) throw new Error('Delta does not remember that session any more.');
+    const running = sessions.get(old.id);
+    if (running && !running.exited) throw new Error('That agent is already running.');
+    kind = old.kind; cwd = old.cwd; title = old.title;
+    if (running) sessions.delete(old.id); // the finished terminal is replaced by the resumed one
+  }
   const def = KINDS[kind];
   if (!def) throw new Error('Unknown terminal type.');
   if (sessions.size >= MAX_TERMINALS) throw new Error(`At most ${MAX_TERMINALS} terminals at once. Close one first.`);
   const folder = await resolveProjectFolder(cwd);
   if (!folder) throw new Error('Choose a project folder first.');
+  const firstPrompt = typeof prompt === 'string' ? prompt.replace(/\r/g, '').trim().slice(0, 20_000) : '';
 
   let file;
   let args = [];
+  let sessionId = old?.sessionId || '';
+  let typeAfter = ''; // agents that cannot take a first prompt on the command line get it typed in once they are up
   if (kind === 'shell') {
-    file = process.env.SHELL || '/bin/zsh';
-    args = ['-l'];
+    ({ file, args } = defaultShell()); // $SHELL -l (zsh, else sh); on Windows PowerShell or cmd.exe
   } else {
     file = kindBin(def);
     if (!file) throw new Error(`${def.label} is not installed on this computer.`);
     args = [...(def.args || [])];
+    if (isClaudeFamily(def)) {
+      if (old && sessionId && claudeSessionExists(folder, sessionId)) args.push('--resume', sessionId); // the same conversation, history and all
+      else { sessionId = sessionId || crypto.randomUUID(); args.push('--session-id', sessionId); }
+      if (firstPrompt) args.push('--', firstPrompt);
+    } else if (kind === 'codex') {
+      if (old && old.hadInput) args.push('resume', '--last'); // most recent Codex session in this folder
+      if (firstPrompt) args.push('--', firstPrompt);
+    } else if (firstPrompt) typeAfter = firstPrompt;
   }
   // "Claude 1", "Claude 2", "Codex 1" ...: the lowest number not already used in this folder
+  // (closed agents that are still on the Board keep their number too, so two rows never share a name)
   const taken = new Set([...sessions.values()].filter((x) => x.cwd === folder && x.kind === kind).map((x) => x.num));
-  let num = 1;
+  if (!old) for (const r of ledger.all()) if (r.cwd === folder && r.kind === kind && r.num) taken.add(r.num);
+  let num = old?.num && !taken.has(old.num) ? old.num : 1;
   while (taken.has(num)) num++;
+  if (!old && title && new RegExp(`^${def.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\d+$`).test(String(title))) title = `${def.label} ${num}`; // an automatic name follows the free number
   const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'delta' };
   for (const key of Object.keys(env)) if (PARENT_AGENT_ENV.test(key)) delete env[key];
   for (const key of [...SECRET_ENV, ...(def.dropEnv || [])]) delete env[key];
@@ -137,13 +169,25 @@ async function spawnSession({ kind, cwd, title }) {
     Object.assign(env, launch.env);
   }
 
+  if (process.platform === 'win32') {
+    // A .cmd that is not an npm shim has to go through cmd.exe, which cannot carry a line break: type the prompt in instead.
+    if (firstPrompt && /\.(cmd|bat)$/i.test(file) && !readCmdShim(file) && args.at(-1) === firstPrompt && args.at(-2) === '--') {
+      args = args.slice(0, -2);
+      typeAfter = firstPrompt;
+    }
+    // ConPTY starts one command line; an npm .cmd shim runs as node <script>, anything else is quoted for cmd.exe.
+    const l = launchSpec(file, args);
+    file = l.file;
+    // node-pty takes a string as the finished command line; its own quoting mangles args like `"fix the login"`.
+    args = l.viaCmd ? l.args.join(' ') : l.args.map(quoteWinArg).join(' ');
+  }
   const pty = await loadPty();
   const proc = pty.spawn(file, args, { name: 'xterm-256color', cols: 100, rows: 30, cwd: folder, env });
   const s = {
-    id: crypto.randomBytes(6).toString('hex'), kind, cwd: folder, createdAt: Date.now(),
-    num, title: String(title || '').slice(0, 40) || `${def.label} ${num}`,
+    id: old?.id || crypto.randomBytes(6).toString('hex'), kind, cwd: folder, createdAt: old?.createdAt || Date.now(),
+    num, title: String(title || '').slice(0, 40) || `${def.label} ${num}`, sessionId, closing: false,
     proc, buffer: '', cols: 100, rows: 30, clients: new Set(), exited: false, exitCode: null, exitedAt: 0,
-    task: '', lastOut: 0, busySince: 0, lastIn: 0,
+    task: old?.task || firstPrompt.replace(/\s+/g, ' ').slice(0, 300), lastOut: 0, busySince: 0, lastIn: 0, hadInput: Boolean(old?.hadInput || firstPrompt),
   };
   proc.onData((d) => {
     const now = Date.now();
@@ -151,6 +195,7 @@ async function spawnSession({ kind, cwd, title }) {
     if (running || now - s.lastIn >= ECHO_MS) {
       if (!running) s.busySince = now; // a new stretch of work starts
       s.lastOut = now;
+      ledger.update(s.id, { lastActiveAt: now, lastRunMs: now - s.busySince });
     }
     s.buffer += d;
     if (s.buffer.length > MAX_BUFFER) s.buffer = s.buffer.slice(-MAX_BUFFER);
@@ -159,14 +204,19 @@ async function spawnSession({ kind, cwd, title }) {
   });
   proc.onExit(({ exitCode }) => {
     s.exited = true; s.exitCode = exitCode; s.exitedAt = Date.now();
+    if (!s.closing) ledger.stop(s.id, 'ended', { exitCode }); // it quit by itself (e.g. you typed /exit): kept, so you can reopen it
     const msg = JSON.stringify({ t: 'exit', code: exitCode });
     for (const ws of s.clients) if (ws.readyState === ws.OPEN) ws.send(msg);
   });
   sessions.set(s.id, s);
+  ledger.start({ id: s.id, kind, cwd: folder, title: s.title, num, task: s.task, sessionId, createdAt: s.createdAt, hadInput: s.hadInput });
+  if (typeAfter) setTimeout(() => { if (!s.exited) { s.proc.write(`${typeAfter}\r`); s.lastIn = Date.now(); } }, 3000);
   return s;
 }
 
-function destroy(s) {
+function destroy(s, { forget = false } = {}) {
+  s.closing = true;
+  if (forget) ledger.forget(s.id); else ledger.stop(s.id, 'closed'); // closing keeps the session in the ledger so it can be reopened
   try { if (!s.exited) s.proc.kill(); } catch { /* already gone */ }
   for (const ws of s.clients) { try { ws.close(); } catch { /* ignore */ } }
   sessions.delete(s.id);
@@ -187,6 +237,41 @@ function applySize(s, c, r) {
   if (widthChanged && s.kind !== 'shell') s.buffer = '';
 }
 
+/**
+ * One row per agent session, grouped by project. A row is `working` (printing output right now), `waiting` (running, quiet:
+ * it wants you) or `stopped` (closed, quit, or lost when Delta stopped: it can be reopened). Order is stable (creation
+ * order) so rows do not jump around while their status changes.
+ */
+function board() {
+  const now = Date.now();
+  const av = availability();
+  const rows = ledger.all().map((r) => {
+    const live = sessions.get(r.id);
+    const running = Boolean(live && !live.exited);
+    const working = running && live.lastOut > 0 && now - live.lastOut < QUIET_MS;
+    const state = !running ? 'stopped' : working ? 'working' : 'waiting';
+    const lastActiveAt = running ? Math.max(live.lastOut, live.createdAt) : r.lastActiveAt || r.endedAt || r.createdAt;
+    return {
+      id: r.id, kind: r.kind, title: r.title, task: running ? live.task || r.task : r.task, cwd: r.cwd,
+      state, phase: running ? 'live' : r.phase, createdAt: r.createdAt, lastActiveAt, endedAt: running ? 0 : r.endedAt || 0,
+      stateMs: working ? now - live.busySince : now - lastActiveAt,
+      runMs: working ? now - live.busySince : r.lastRunMs || 0, // how long the agent worked on the latest task (still counting while it works)
+      summary: (r.sessionId && claudeTitle(r.cwd, r.sessionId)) || '', // Claude's own one-line title of the conversation
+      continues: continuesConversation(r.kind), // reopening picks the conversation back up (otherwise: a fresh start in the same folder)
+      installed: av[r.kind] !== false,
+    };
+  }).sort((a, b) => a.createdAt - b.createdAt);
+  rows.forEach((r, i) => { r.n = i + 1; });
+  const folders = [...ledger.projects()];
+  for (const r of rows) if (!folders.includes(r.cwd)) folders.push(r.cwd);
+  const agents = rows.filter((r) => r.kind !== 'shell');
+  return {
+    now,
+    counts: { agents: agents.length, working: agents.filter((r) => r.state === 'working').length, waiting: agents.filter((r) => r.state === 'waiting').length, stopped: agents.filter((r) => r.state === 'stopped').length },
+    projects: folders.map((f) => ({ folder: f, sessions: rows.filter((r) => r.cwd === f) })),
+  };
+}
+
 export function registerTerminals(app) {
   const pol = policy();
   const wss = new WebSocketServer({ noServer: true });
@@ -201,6 +286,7 @@ export function registerTerminals(app) {
       enabled: pol.enabled, reason: pol.reason || '', warning: pol.warning || '', max: MAX_TERMINALS,
       kinds: (() => { const av = availability(); return Object.entries(KINDS).filter(([id]) => CORE.includes(id) || av[id]).map(([id, k]) => ({ id, label: k.label, desc: k.desc, available: av[id], open: Boolean(k.openModel) })); })(),
       terminals: pol.enabled ? [...sessions.values()].map(publicInfo) : [],
+      projects: ledger.projects(),
     });
   });
 
@@ -217,13 +303,44 @@ export function registerTerminals(app) {
     const s = sessions.get(req.params.id);
     if (!s) return res.status(404).json({ error: 'No such terminal.' });
     if (typeof req.body?.title === 'string' && req.body.title.trim()) s.title = req.body.title.trim().slice(0, 40);
-    if (typeof req.body?.task === 'string') s.task = req.body.task.replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (typeof req.body?.task === 'string') { s.task = req.body.task.replace(/\s+/g, ' ').trim().slice(0, 300); s.hadInput = true; }
+    ledger.update(s.id, { title: s.title, task: s.task, hadInput: s.hadInput });
     res.json(publicInfo(s));
   });
 
   app.delete('/api/terminals/:id', requireAuth, guard, (req, res) => {
     const s = sessions.get(req.params.id);
-    if (s) destroy(s);
+    if (s) destroy(s, { forget: req.query.forget === '1' });
+    else if (req.query.forget === '1') ledger.forget(req.params.id);
+    res.json({ ok: true });
+  });
+
+  // ---- The board: every agent session Delta knows about (running now, or stopped and ready to reopen), by project.
+  app.get('/api/board', requireAuth, (_req, res) => res.json(pol.enabled ? board() : { now: Date.now(), counts: { agents: 0, working: 0, waiting: 0, stopped: 0 }, projects: [], disabled: pol.reason }));
+
+  // Forget a stopped session for good (a running one has to be closed first).
+  app.delete('/api/board/sessions/:id', requireAuth, guard, (req, res) => {
+    const live = sessions.get(req.params.id);
+    if (live && !live.exited) return res.status(409).json({ error: 'That agent is running. Close it first.' });
+    if (live) sessions.delete(live.id);
+    ledger.forget(req.params.id);
+    res.json({ ok: true });
+  });
+
+  // Projects stay in the list when their last agent is closed. Add one by hand, or remove one you are done with.
+  app.post('/api/board/projects', requireAuth, guard, async (req, res) => {
+    try {
+      const folder = await resolveProjectFolder(req.body?.folder);
+      if (!folder) throw new Error('Choose a project folder first.');
+      ledger.addProject(folder);
+      res.json({ ok: true, folder });
+    } catch (err) { res.status(400).json({ error: err.message }); }
+  });
+  app.delete('/api/board/projects', requireAuth, guard, (req, res) => {
+    const folder = String(req.query.folder || '');
+    if ([...sessions.values()].some((x) => x.cwd === folder && !x.exited)) return res.status(409).json({ error: 'Agents are still running in that project. Close them first.' });
+    for (const x of [...sessions.values()]) if (x.cwd === folder) sessions.delete(x.id);
+    ledger.removeProject(folder);
     res.json({ ok: true });
   });
 
@@ -250,7 +367,10 @@ export function registerTerminals(app) {
         return;
       }
       if (s.exited) return;
-      if (m.t === 'in' && typeof m.d === 'string' && m.d.length <= 100_000) { s.lastIn = Date.now(); s.proc.write(m.d); }
+      if (m.t === 'in' && typeof m.d === 'string' && m.d.length <= 100_000) {
+        s.lastIn = Date.now(); s.proc.write(m.d);
+        if (!s.hadInput && m.d.includes('\r')) { s.hadInput = true; ledger.update(s.id, { hadInput: true }); } // there is a conversation worth resuming
+      }
     });
     ws.on('close', () => { clearTimeout(waitForSize); s.clients.delete(ws); });
   });
@@ -268,7 +388,14 @@ export function registerTerminals(app) {
   setInterval(() => {
     for (const s of sessions.values()) if (s.exited && Date.now() - s.exitedAt > EXITED_TTL_MS && !s.clients.size) sessions.delete(s.id);
   }, 60_000).unref();
-  const killAll = () => { for (const s of sessions.values()) { try { s.proc.kill(); } catch { /* ignore */ } } };
+  const killAll = () => {
+    for (const s of sessions.values()) {
+      s.closing = true;
+      if (!s.exited) ledger.stop(s.id, 'lost'); // Delta is stopping: the agent stops with it, but can be reopened next time
+      try { s.proc.kill(); } catch { /* ignore */ }
+    }
+    ledger.flush();
+  };
   process.on('exit', killAll);
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { killAll(); process.exit(0); });
 

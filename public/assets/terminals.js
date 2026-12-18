@@ -47,6 +47,8 @@
     split: loadSplit(), // T.folder is always the project you are working in: the focused side when two are open
     fmap: {}, // folder -> the terminal shown (tabs layout) or last used in it
     seen: [], // folders in the order first seen, so the sidebar never reshuffles when focus moves
+    projects: [], // folders Delta remembers (ledger): they stay in the sidebar after their last agent is closed
+    board: true, // the Board (every agent, running or stopped) instead of the terminals; a fresh page load lands here
   };
   const gone = new Set(); // tiles that finished closing and are about to be stopped: keep them hidden if a re-render happens
   const listOf = (f) => T.terms.filter((t) => t.cwd === f);
@@ -73,12 +75,14 @@
     q('#terms-view').hidden = false;
     setSpace('terminals');
     document.querySelectorAll('#runs li').forEach((li) => li.classList.remove('active'));
-    refresh();
+    applyBoard();
+    return refresh();
   }
   function hide() {
     if (!T.open) return;
     T.open = false;
     q('#terms-view').hidden = true;
+    applyBoard();
     $(typeof state !== 'undefined' && state.runId ? 'thread' : 'home').hidden = false; // back to where you were in Tasks
     setSpace('tasks');
   }
@@ -93,6 +97,23 @@
     $('space-tasks').setAttribute('aria-current', terms ? 'false' : 'page');
     store.set('ad.space', space);
   }
+  /** Board = the overview of every agent; otherwise the terminals. Only one of the two is on screen. */
+  function applyBoard() {
+    const on = T.open && T.board;
+    q('#ws').hidden = on;
+    q('#board').hidden = !on;
+    q('#terms-view').classList.toggle('board-mode', on);
+    document.body.classList.toggle('board-on', on);
+    q('#tp-board').setAttribute('aria-current', String(on));
+    document.dispatchEvent(new CustomEvent('tp:board', { detail: { on } }));
+  }
+  function setBoard(on) {
+    if (T.board === on) return;
+    T.board = on;
+    applyBoard();
+    if (!on) { render(); scheduleRefit(); }
+  }
+  q('#tp-board').addEventListener('click', () => { if (!T.open) return show(); setBoard(true); });
   $('open-terms').addEventListener('click', show);
   $('space-tasks').addEventListener('click', hide);
   // Leaving for the home page or a thread: app.js shows its own view, we only have to get out of the way.
@@ -104,6 +125,7 @@
     try { data = useInfo(await api('/api/terminals')); } catch (err) { banner(err.message, true); return; }
     T.info = data;
     T.terms = stamp(data.terminals);
+    T.projects = data.projects || [];
     banner(data.enabled ? data.warning : data.reason, !data.enabled);
     if (!T.folder) T.folder = (typeof state !== 'undefined' && state.folder) || (T.terms[0] && T.terms[0].cwd) || null;
     // drop browser-side widgets for terminals the server no longer has
@@ -614,6 +636,7 @@
   }
   /** Shows a project: a sidebar click. With two open, a project that is not on screen takes over the active side. */
   function openFolder(f, focusId) {
+    setBoard(false); // a click on a project or terminal in the sidebar means: take me to the terminals
     if (T.split && !T.split.folders.includes(f)) {
       T.split.folders[Math.max(0, T.split.folders.indexOf(T.folder))] = f;
       saveSplit();
@@ -804,10 +827,21 @@
     return `<svg viewBox="0 0 18 14" width="20" height="16" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="17" height="13" rx="3" stroke="currentColor" opacity=".5"/>${r ? `<rect x="${r[0] + 1}" y="${r[1] + 1}" width="${r[2] - 2}" height="${r[3] - 2}" rx="2" fill="currentColor" opacity=".85"/>` : ''}</svg>`;
   };
   const MORE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+  /** The Board button in the sidebar says at a glance whether anything is working or waiting for you. */
+  function paintBoardBadge() {
+    const live = T.terms.filter((t) => t.kind !== 'shell');
+    const working = live.filter((t) => activity(t).cls === 'busy').length;
+    const waiting = live.filter((t) => activity(t).cls === 'idle').length;
+    const b = q('#tp-board-badge');
+    b.hidden = !(working || waiting);
+    b.textContent = working ? `${working} working` : `${waiting} waiting`;
+    b.classList.toggle('busy', working > 0);
+  }
   function renderFolders() {
+    paintBoardBadge();
     const box = q('#tp-folders');
-    for (const f of [...shownFolders(), ...(T.folder ? [T.folder] : []), ...T.terms.map((t) => t.cwd)]) if (!T.seen.includes(f)) T.seen.push(f);
-    const known = new Set([...shownFolders(), ...(T.folder ? [T.folder] : []), ...T.terms.map((t) => t.cwd)]);
+    for (const f of [...T.projects, ...shownFolders(), ...(T.folder ? [T.folder] : []), ...T.terms.map((t) => t.cwd)]) if (!T.seen.includes(f)) T.seen.push(f);
+    const known = new Set([...T.projects, ...shownFolders(), ...(T.folder ? [T.folder] : []), ...T.terms.map((t) => t.cwd)]);
     const folders = T.seen.filter((f) => known.has(f)); // stable order: a row never jumps when focus moves
     const shown = shownFolders();
     const hint = !T.split && folders.length > 1 && store.get('ad.splithint', 'on') !== 'off';
@@ -1139,6 +1173,7 @@
     let data;
     try { data = await api('/api/terminals'); } catch { return; }
     const byId = new Map(stamp(data.terminals).map((x) => [x.id, x]));
+    T.projects = data.projects || T.projects;
     for (const t of T.terms) {
       const s = byId.get(t.id);
       if (!s) continue;
@@ -1271,7 +1306,7 @@
     if (!pickHome) { try { pickHome = (await api('/api/fs/list?path=')).path; } catch { /* the list below reports it */ } }
     loadPicker(T.folder || '');
   }
-  const closePicker = () => { modal.hidden = true; T.afterPick = false; };
+  const closePicker = () => { modal.hidden = true; T.afterPick = false; const cb = T.pickCb; T.pickCb = null; if (cb) cb(null); };
   // Native Finder window on macOS; falls back to the in-page folder list if that is not available.
   async function chooseFolderNative() {
     // The Finder window opens on the computer running Delta, so a phone (or any browser not on that computer) uses the in-page list.
@@ -1288,7 +1323,7 @@
   q('#tp-picker-cancel').addEventListener('click', closePicker);
   q('#tp-picker-go').addEventListener('click', () => loadPicker(q('#tp-picker-path').value.trim()));
   q('#tp-picker-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') q('#tp-picker-go').click(); });
-  q('#tp-picker-use').addEventListener('click', () => { if (!pick || pick.isHome) return; const path = pick.path; closePicker(); openFolder(path); });
+  q('#tp-picker-use').addEventListener('click', () => { if (!pick || pick.isHome) return; const path = pick.path; const cb = T.pickCb; T.pickCb = null; closePicker(); if (cb) cb(path); else openFolder(path); });
   modal.addEventListener('click', (e) => { if (e.target === modal) closePicker(); });
 
   // ---------------------------------------------------------------- team launcher
@@ -1696,7 +1731,62 @@
     else voiceState('idle');
   }
 
+  // ---------------------------------------------------------------- what the Board needs from here
+  /** Start an agent in a folder without leaving the Board (it keeps running; open it from its row when you want to). */
+  async function launch(kind, cwd, prompt) {
+    const t = await post('/api/terminals', { kind, cwd, prompt, title: autoTitle(kind, cwd) });
+    T.terms = T.terms.filter((x) => x.id !== t.id);
+    T.terms.push(stamp([t])[0]);
+    if (!T.projects.includes(t.cwd)) T.projects.push(t.cwd);
+    renderFolders();
+    return t;
+  }
+  /** Take me to this agent: running ones are shown; closed, quit or lost ones are reopened first (the conversation picks up where it was). */
+  async function openSession(id) {
+    if (!T.open) await show(); else await refresh();
+    let t = T.terms.find((x) => x.id === id);
+    let fresh = false;
+    if (!t || t.exited) {
+      dispose(id);
+      t = await post('/api/terminals', { resume: id });
+      T.terms = T.terms.filter((x) => x.id !== t.id);
+      T.terms.push(stamp([t])[0]);
+      fresh = true;
+    }
+    openFolder(t.cwd, t.id);
+    if (fresh) requestAnimationFrame(() => { try { arrive(t, stageOrigin()); render(); } catch { /* cosmetic */ } });
+    return t;
+  }
+  /** A folder chosen in the Finder window (or the in-page list on a phone). Resolves with its path, or null if you cancelled. */
+  function pickFolder() {
+    return new Promise((resolve) => {
+      const finish = (p) => resolve(p || null);
+      const here = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      const inPage = () => { T.pickCb = finish; T.afterPick = true; openPicker(); };
+      if (!here) return inPage();
+      post('/api/fs/pick', {}).then((r) => { if (r.cancelled) finish(null); else if (r.path) finish(r.path); else inPage(); }).catch((err) => { banner(err.message, true); setTimeout(() => banner(''), 5000); finish(null); });
+    });
+  }
+  /** The Board removed a project: stop showing it in the sidebar. */
+  function projectRemoved(f) {
+    T.projects = T.projects.filter((x) => x !== f);
+    T.seen = T.seen.filter((x) => x !== f);
+    delete T.fmap[f];
+    if (T.folder === f) { T.folder = T.projects[0] || T.terms[0]?.cwd || null; store.set('ad.tfolder', T.folder); }
+    if (T.split && T.split.folders.includes(f)) { T.split = null; saveSplit(); }
+    foldersKey = ''; renderFolders();
+  }
+  window.DeltaCowork = {
+    isOpen: () => T.open,
+    show: () => (T.open ? Promise.resolve() : show()),
+    kinds: () => T.info.kinds,
+    folder: () => T.folder,
+    glyph: glyphEl,
+    setBoard, launch, openSession, pickFolder, projectRemoved,
+    refresh: () => refresh(),
+  };
+
   // Pull the list now so the sidebar badge shows terminals that are still running after a refresh.
   if (store.get('ad.space', 'tasks') === 'terminals') show();
-  api('/api/terminals').then((d) => { useInfo(d); T.info = d; T.terms = stamp(d.terminals); }).catch(() => {});
+  api('/api/terminals').then((d) => { useInfo(d); T.info = d; T.terms = stamp(d.terminals); T.projects = d.projects || []; renderFolders(); }).catch(() => {});
 })();
