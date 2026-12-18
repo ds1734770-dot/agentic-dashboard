@@ -46,7 +46,7 @@ app.use('/api', (req, res, next) => {
   if (origin) { try { if (new URL(origin).host !== req.headers.host) return res.status(403).json({ error: 'Cross-site request refused.' }); } catch { return res.status(403).json({ error: 'Bad origin.' }); } }
   next();
 });
-app.get('/healthz', (_req, res) => res.json({ ok: true, uptime: Math.round(process.uptime()) })); // for uptime checks; reveals nothing else
+app.get('/healthz', (_req, res) => res.json({ ok: true, app: 'delta', pid: process.pid, uptime: Math.round(process.uptime()) })); // for uptime checks and `delta stop`/`delta launch` (is it Delta, which process); reveals nothing else
 const jsonSmall = express.json({ limit: '1mb' });
 const jsonBig = express.json({ limit: '30mb' }); // file uploads (20 MB of file, base64-encoded)
 app.use((req, res, next) => (req.path === '/api/uploads' ? jsonBig : jsonSmall)(req, res, next));
@@ -384,7 +384,7 @@ rescan(DISCOVERY_FILE).then((r) => console.log(`Agent scan: ${r.summary.installe
 
 server.listen(config.port, config.host, () => {
   console.log(`\nDelta running at http://localhost:${config.port}${config.host === '127.0.0.1' ? '  (this computer only)' : `  (listening on ${config.host})`}`);
-  console.log(setupRequired() ? `First run: open http://localhost:${config.port} on this computer to create your password.` : `Sign in as "${config.user}" with the password you chose.`);
+  console.log(setupRequired() ? `First run: open http://localhost:${config.port} on this computer to create your account.` : `Sign in as "${config.user}" with the password you chose.`);
   const ready = Object.values(agents).filter((a) => a.available && !a.demo).map((a) => a.label);
   console.log(`Real agents ready: ${ready.length ? ready.join(', ') : 'none yet (install and log in to Claude Code, Codex or Antigravity)'}`);
   console.log(`Broker: ${agents[pickBroker(agents, config.brokerAgent)].label}\n`);

@@ -15,8 +15,37 @@ You ── Delta (localhost:3000) ──► BROKER ──► workers (Claude Cod
 
 ## Quick start
 
-You need **Node.js 20.12 or newer** ([nodejs.org](https://nodejs.org)) and, for the agents, whichever tools you already use
-(Claude Code, Codex, ...). Delta finds them by itself. No agent installed? The two built-in **Demo agents** need no keys, so you can try everything.
+One line installs everything (no git needed) and puts a **Delta** icon on your computer. Opening the icon starts Delta
+in the background and opens it in your browser, like any app. You need **Node.js 20.12+**: the Windows line offers to
+install it for you; on a Mac it offers Homebrew, or get it at [nodejs.org](https://nodejs.org).
+
+**Windows**: open **PowerShell** (Start menu, type `PowerShell`) and paste:
+
+```powershell
+irm https://raw.githubusercontent.com/ds1734770-dot/agentic-dashboard/main/scripts/install.ps1 | iex
+```
+
+Nothing to paste into the old Command Prompt (CMD). If you are already in CMD, use this one line instead:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/ds1734770-dot/agentic-dashboard/main/scripts/install.ps1 | iex"
+```
+
+**Mac / Linux**: open **Terminal** and paste:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ds1734770-dot/agentic-dashboard/main/scripts/install.sh | bash
+```
+
+Then open **Delta** from the Desktop or Start menu (Windows), Spotlight or Launchpad (Mac), or the applications menu (Linux).
+Opening it again while it runs just brings up the browser tab.
+
+- **Stop**: Windows: Start menu > *Stop Delta*. Mac/Linux: `~/.local/bin/delta stop` in Terminal (just `delta stop` if `~/.local/bin` is on your PATH), or the stop command the installer printed.
+- **Update**: run the same line again. Your data stays.
+- **Uninstall** (keeps your data in `~/.delta`): Windows `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/ds1734770-dot/agentic-dashboard/main/scripts/install.ps1))) -Uninstall`;
+  Mac/Linux `curl -fsSL https://raw.githubusercontent.com/ds1734770-dot/agentic-dashboard/main/scripts/install.sh | bash -s -- --uninstall`.
+
+**Prefer git? (developers)** You need Node.js 20.12+ and git:
 
 ```bash
 git clone https://github.com/ds1734770-dot/agentic-dashboard.git
@@ -25,12 +54,15 @@ npm install
 npm start          # or: npm run dev   (restarts itself when the code changes)
 ```
 
+For the agents, install whichever tools you already use (Claude Code, Codex, ...). Delta finds them by itself. No agent
+installed? The two built-in **Demo agents** need no keys, so you can try everything.
+
 Open **http://localhost:3000**. The first time, Delta asks you to **create a password** (8+ characters, stored hashed on your computer). There is no default password.
 
-- `npm run doctor` checks the install (Node version, terminals, port, data folder). `npm run scan` lists the agents found.
+- `npm run doctor` (or `delta doctor`) checks the install (Node version, terminals, port, data folder). `npm run scan` lists the agents found.
 - Settings are optional: copy `.env.example` to `.env`.
-- Data (threads, schedules, login) lives in the project folder when you run from a clone, otherwise in `~/.delta` (override with `DELTA_HOME`).
-- macOS and Linux are supported. Windows is untested.
+- Data (threads, schedules, login) lives in the project folder when you run from a clone, otherwise in `~/.delta` (override with `DELTA_HOME`). The installed app runs from `%LOCALAPPDATA%\Delta\app` (Windows) or `~/.delta-app` (Mac/Linux) and logs to `~/.delta/logs/delta.log`.
+- macOS and Linux are supported. Windows support was added (agents installed with `npm i -g`, PowerShell terminals, in-page folder picker) but is lightly tested; on Windows, project folders must be inside your user folder (`C:\Users\<you>`).
 - If a terminal fails with `posix_spawnp failed`: `chmod +x node_modules/node-pty/prebuilds/*/spawn-helper`. `npm install` compiling `node-pty` needs the Xcode command line tools on macOS (`xcode-select --install`) or `build-essential` on Linux.
 
 ## Sharing Delta with others, without deploying anything
@@ -38,7 +70,7 @@ Open **http://localhost:3000**. The first time, Delta asks you to **create a pas
 Delta is not a hosted service, and it should not become one. **Anyone who can sign in can run commands on the computer it runs on**
 (terminals, Shell, the agents themselves). So there are two safe ways to share it:
 
-**1. Everyone runs their own copy (recommended).** Your friend clones the repo and follows *Quick start* above. They get their own
+**1. Everyone runs their own copy (recommended).** Your friend pastes the one install line from *Quick start* above. They get their own
 password, their own threads, their own agent logins, and everything stays on their machine. Nothing to host, nothing to pay for.
 
 **2. You reach your own Delta from another device (phone, laptop).** Use [Tailscale](https://tailscale.com), a private network
@@ -80,6 +112,9 @@ don't allow offering your Claude.ai login to other people, so a friend should si
 - Layouts: tabs, auto grid, side by side, stacked. Maximize, rename, restart or close any terminal. A bar at the bottom sends one prompt to all terminals, the focused one, or one agent type.
 - Terminals keep running when you leave the view or refresh, and re-attach with their recent output. They stop when the Delta server stops.
 - An optional browser and file pane sit next to the terminals.
+- **Board**: every agent you start is remembered (`data/ledger.json`), grouped by project, with its state (working, waiting for you, stopped) and how long. Closing a terminal, refreshing the page or restarting Delta keeps the row; **Resume** reopens it (Claude picks its conversation back up by session id, Codex continues its latest session in that folder). Projects stay listed after their last agent is closed.
+- The command bar on the Board starts a task: write it and press Enter. `/who` chooses the agent, `/where` the project folder (or click a project's name).
+- `delta agents` lists the remembered sessions from any terminal, each with a link like `http://localhost:3000/#agent=<id>` that jumps straight to that agent. Ask another agent "where is the agent that was doing X?" and have it run this command.
 
 ### Agents are found automatically
 
@@ -165,18 +200,18 @@ curl -X POST "$PUBLIC_URL/api/runs/<runId>/reply" \
 ## Development
 
 ```bash
-npm test        # 26 tests, no network or real agents needed
+npm test        # no network or real agents needed
 npm run dev     # restart on changes
 ```
 
-CI runs the tests on Linux and macOS (Node 20, 22, 24). See [CONTRIBUTING.md](CONTRIBUTING.md). The `demos/` folder holds design experiments and is not part of the app.
+CI runs the tests on Linux and macOS (Node 20, 22, 24) and Windows (Node 22, 24). See [CONTRIBUTING.md](CONTRIBUTING.md). The `demos/` folder holds design experiments and is not part of the app.
 
 ## Known limits
 
 - The API agents (Claude/ChatGPT/Kimi/Gemini keys) only chat; the subscription workers and CLI agents are the ones that edit files. Running commands is off for Claude Code unless you pick Bypass permissions or set `CLAUDE_CLI_TOOLS`.
 - Antigravity has no public API, so Gemini stands in as a broker worker.
 - One account per install; there are no user roles. It is a personal tool, not a team server.
-- Not tested on Windows or on a clean machine other than the author's.
+- Windows support is new and lightly tested; there, one-click install only covers agents installed with `npm i -g`. Not tested on a clean machine other than the author's.
 
 ## License
 

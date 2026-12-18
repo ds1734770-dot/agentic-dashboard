@@ -6,11 +6,11 @@
 //     into the result, never runs a login/auth command, never writes to another tool's config;
 //   - the only programs executed are `<tool> --version`, with a short timeout and the dashboard's own secrets removed;
 //   - local model servers are only asked on 127.0.0.1.
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { findBinary } from './agents/cli.js';
+import { execProgram } from './platform.js';
 import { CATALOG, LOCAL_SERVERS, OPEN_MODELS } from './agents/catalog.js';
 
 const SECRET_ENV = /(PASSWORD|SECRET|TOKEN|API_KEY|HOOK)/i;
@@ -25,7 +25,7 @@ function cleanEnv(env) {
 
 function versionOf(bin, env) {
   return new Promise((resolve) => {
-    execFile(bin, ['--version'], { timeout: 4000, env: cleanEnv(env), windowsHide: true }, (err, stdout) => {
+    execProgram(bin, ['--version'], { timeout: 4000, env: cleanEnv(env), windowsHide: true }, (err, stdout) => {
       if (err) return resolve('');
       const m = String(stdout).match(/\d+\.\d+(?:\.\d+)?(?:[-+][\w.]+)?/);
       resolve(m ? m[0] : '');

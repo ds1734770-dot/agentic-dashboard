@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/assets/agents.css">
   <link rel="stylesheet" href="/assets/mobile.css">
   <link rel="stylesheet" href="/assets/task-panels.css">
+  <link rel="stylesheet" href="/assets/board.css">
   <script src="/assets/enter.js"></script>
   <link rel="stylesheet" href="/vendor/xterm/css/xterm.css">
 </head>
@@ -70,6 +71,10 @@
         <button id="tp-newchat" class="new-run" type="button">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           New chat
+        </button>
+        <button id="tp-board" class="tp-board" type="button" aria-current="false" title="Board: every agent you started, running or stopped, by project">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 9h17M8 13h8M8 16.5h5"/></svg>
+          <span>Board</span><span id="tp-board-badge" class="tp-board-badge" hidden></span>
         </button>
         <div id="tp-folders" class="tp-folders" aria-label="Folders with terminals"></div>
       </div>
@@ -186,6 +191,8 @@
       <!-- Terminal workspace: real terminals in a project folder -->
       <section id="terms-view" class="terms-view" hidden aria-label="Terminal workspace">
         <p id="tp-banner" class="tp-banner" hidden></p>
+        <!-- Board: every agent you started, by project, with its state; board.js fills it -->
+        <section id="board" class="board" aria-label="Agent board" hidden></section>
         <div id="ws" class="ws">
           <div id="ws-mid" class="ws-mid">
             <section id="pane-term" class="ws-pane" aria-label="Terminal">
@@ -373,6 +380,7 @@
   <script src="/assets/fx.js"></script>
   <script src="/assets/agent-icons.js"></script>
   <script src="/assets/terminals.js"></script>
+  <script src="/assets/board.js"></script>
   <script src="/assets/workspace.js"></script>
   <script src="/assets/usage.js"></script>
   <script src="/assets/crazy.js"></script>

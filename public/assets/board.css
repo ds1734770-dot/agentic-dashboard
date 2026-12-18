@@ -1,0 +1,108 @@
+/* Board: every agent by project, plus the command bar. Same dark chrome as the rest of Cowork. */
+.board { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #000; position: relative; }
+.board[hidden] { display: none; }
+body.board-on .tb-cowork { display: none; } /* the layout and pane buttons belong to the terminals */
+#tp-board { display: flex; align-items: center; gap: 9px; width: 100%; background: transparent; border-color: transparent; color: var(--muted); padding: 7px 10px; margin: 2px 0 8px; font-size: 13.5px; text-align: left; border-radius: 10px; }
+#tp-board:hover { background: var(--chrome-hover); color: var(--text); }
+#tp-board[aria-current="true"] { background: var(--chrome-on); color: var(--text); font-weight: 600; }
+.tp-board-badge { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--good); }
+.tp-board-badge.busy { color: var(--warn); }
+
+.b-scroll { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(14px, 3vw, 36px) 12px; font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace; scrollbar-width: thin; scrollbar-color: #26262a transparent; }
+.b-top { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-bottom: 22px; }
+.b-tiles { display: grid; grid-template-columns: auto auto; gap: 5px 10px; align-items: center; }
+.b-tile { display: contents; }
+.b-tile b { min-width: 2.4em; padding: 0 8px; text-align: center; font-weight: 600; font-size: 15px; line-height: 24px; border-radius: 5px; color: #0a0a0a; background: #e8e8ea; }
+.b-tile span { color: #b8b8bf; }
+.b-tile.work b { background: var(--warn); }
+.b-tile.wait b { background: var(--good); }
+.b-tile.stop b { background: #6a6a72; color: #f1f1f3; }
+.b-hint { margin: 0; max-width: 34ch; color: var(--muted); font: 12.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+
+.b-empty { margin: 8vh auto; max-width: 42ch; text-align: center; color: var(--muted); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.b-group { --fc: #8ab4f8; margin-bottom: 20px; border-radius: 10px; }
+.b-ghead { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.b-gname { display: flex; align-items: center; gap: 8px; min-width: 0; background: transparent; border: 0; padding: 4px 6px; margin-left: -6px; border-radius: 8px; font: inherit; color: var(--text); }
+.b-gname:hover { background: var(--chrome-hover); }
+.b-gname b { font-weight: 700; letter-spacing: .01em; color: var(--fc); }
+.b-gname .ic { display: inline-flex; color: var(--fc); }
+.b-gname .path { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-gname .n { color: var(--fc); font-size: 11.5px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--fc) 55%, transparent); border-radius: 99px; }
+.b-group.target .b-gname b { box-shadow: inset 0 -2px 0 var(--fc); }
+.b-gacts { margin-left: auto; display: flex; gap: 4px; opacity: 0; transition: opacity .12s; }
+.b-ghead:hover .b-gacts, .b-gacts:focus-within, .b-group.target .b-gacts { opacity: 1; }
+.b-none { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+
+.b-rows { list-style: none; margin: 4px 0 0 7px; padding: 0 0 0 8px; border-left: 2px solid color-mix(in srgb, var(--fc) 45%, transparent); }
+.b-row { display: flex; align-items: center; gap: 6px; border-radius: 8px; }
+.b-row:hover, .b-row:focus-within { background: var(--chrome-hover); }
+.b-row.new { animation: b-new 2.2s ease-out; }
+@keyframes b-new { 0%, 35% { background: rgba(185,188,198,.22); } 100% { background: transparent; } }
+.b-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 2em 14px minmax(9em, 17em) 3.6em 3.6em 8.5em minmax(0, 1fr); align-items: center; gap: 0 10px; text-align: left; background: transparent; border: 0; border-radius: 8px; padding: 6px 8px; font: inherit; color: var(--text); }
+.b-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.b-n { color: var(--muted); text-align: right; }
+.b-dot { width: 9px; height: 9px; border-radius: 50%; background: #6a6a72; justify-self: center; }
+.b-dot.working { background: var(--warn); animation: b-pulse 1.1s infinite; }
+.b-dot.waiting { background: var(--good); }
+.b-dot.stopped { background: transparent; box-shadow: inset 0 0 0 1.5px #6a6a72; }
+@keyframes b-pulse { 50% { opacity: .35; } }
+.b-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: #e8e8ea; }
+.b-name.waiting { color: var(--good); } .b-name.working { color: var(--warn); } .b-name.stopped { color: #8a8a92; }
+.b-run, .b-age { white-space: nowrap; text-align: right; color: #8a8a92; }
+.b-run { color: #d6d6dc; }
+.b-agent { display: flex; align-items: center; gap: 7px; min-width: 0; color: #f0a37f; }
+.b-agent span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-agent .tp-glyph { width: 16px; height: 16px; border-radius: 5px; }
+.b-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a7a7b0; font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.b-task.none { color: var(--muted); font-style: italic; }
+.b-row.stopped .b-agent, .b-row.stopped .b-task, .b-row.stopped .b-run { opacity: .6; }
+.b-acts { display: flex; gap: 4px; padding-right: 4px; opacity: 0; transition: opacity .12s; }
+.b-row:hover .b-acts, .b-row:focus-within .b-acts { opacity: 1; }
+.b-act { font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 3px 9px; border-radius: 7px; background: transparent; border: 1px solid var(--chrome-line); color: #c7c7cd; white-space: nowrap; }
+.b-act:hover:not(:disabled) { background: var(--chrome-on); color: #fff; }
+.b-act.go { background: #e8e8ea; border-color: #e8e8ea; color: #0a0a0a; font-weight: 600; }
+.b-act.go:hover:not(:disabled) { background: #fff; color: #000; }
+.b-act.sure { border-color: var(--bad); color: var(--bad); }
+
+/* command bar */
+.b-cmd { position: relative; flex: none; border-top: 1px solid #1c1c20; padding: 12px clamp(14px, 3vw, 36px) 14px; background: #000; font: 13.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.b-line { display: flex; align-items: flex-start; gap: 10px; }
+.b-caret { color: var(--bad); line-height: 28px; font-weight: 700; }
+.b-cmd textarea { flex: 1; min-height: 28px; max-height: 150px; margin: 0; padding: 3px 0; background: transparent; border: 0; border-radius: 0; font: inherit; color: var(--text); resize: none; overflow-y: auto; }
+.b-cmd textarea:focus-visible { outline: none; }
+.b-cmd textarea::placeholder { color: #6a6a72; }
+.b-line:focus-within .b-caret { color: #fff; }
+.b-meta { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin-top: 4px; padding-left: 20px; }
+.b-chip { display: inline-flex; align-items: center; gap: 7px; padding: 2px 8px; margin-left: -8px; background: transparent; border: 0; border-radius: 7px; font: inherit; color: var(--text); }
+.b-chip:hover { background: var(--chrome-hover); }
+.b-chip .k { color: var(--muted); }
+.b-chip b { font-weight: 600; color: #f0a37f; max-width: 38ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-chip + .b-chip b { color: #8ab4f8; }
+.b-chip .tp-glyph { width: 18px; height: 18px; border-radius: 5px; }
+.b-note { margin-left: auto; color: var(--muted); font: 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.b-note.bad { color: var(--bad); }
+
+.b-menu { position: absolute; left: clamp(14px, 3vw, 36px); bottom: calc(100% - 4px); width: min(520px, calc(100% - 28px)); max-height: min(320px, 50vh); overflow: auto; padding: 5px; background: var(--panel); border: 1px solid var(--chrome-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.5); z-index: 5; }
+.b-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; background: transparent; border: 0; border-radius: 8px; text-align: left; font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); }
+.b-opt.on { background: var(--chrome-on); }
+.b-opt .l { font-weight: 600; white-space: nowrap; }
+.b-opt .h { flex: 1; min-width: 0; text-align: right; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.b-opt .tp-glyph { width: 20px; height: 20px; border-radius: 6px; flex: none; }
+.b-mnone { margin: 8px 10px; color: var(--muted); font: 13px -apple-system, sans-serif; }
+
+@media (hover: none) { .b-acts, .b-gacts { opacity: 1; } }
+/* phone: a row becomes two lines, the buttons are always there, and the terminal key bar has no use here */
+@media (max-width: 760px) {
+  .b-scroll { padding-top: 14px; font-size: 12.5px; }
+  .b-main { grid-template-columns: 1.8em 12px minmax(0, 1fr) auto; row-gap: 1px; }
+  .b-name { grid-column: 3; } .b-task { grid-column: 3 / -1; grid-row: 2; } .b-run { grid-column: 4; grid-row: 1; } .b-age, .b-agent { display: none; }
+  .b-n { grid-row: 1 / span 2; align-self: start; padding-top: 2px; } .b-dot { grid-row: 1 / span 2; align-self: start; margin-top: 6px; }
+  .b-row { flex-wrap: wrap; } .b-acts { width: 100%; padding: 0 8px 6px 2.6em; opacity: 1; }
+  .b-gacts { opacity: 1; } .b-gname .path { display: none; }
+  .b-hint { display: none; }
+  .b-tiles { display: flex; flex-wrap: wrap; gap: 6px 14px; } .b-tile { display: flex; align-items: center; gap: 6px; } .b-top { margin-bottom: 14px; }
+  .b-act { padding: 6px 12px; }
+  .b-cmd textarea { font-size: 16px; } /* iOS zooms into smaller text fields */
+}
+#terms-view.board-mode #m-keys, #terms-view.board-mode #m-nav, #terms-view.board-mode #m-proj { display: none; }
+@media (prefers-reduced-motion: reduce) { .b-dot.working, .b-row.new { animation: none; } }

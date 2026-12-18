@@ -9,8 +9,8 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { DATA_DIR } from './config.js';
+import { killTree, spawnProgram } from './platform.js';
 
 const FILE = path.join(DATA_DIR, 'knowledge.json');
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -44,8 +44,9 @@ async function readJson(file) {
 function run(bin, args, timeoutMs = 15_000) {
   return new Promise((resolve) => {
     let out = '';
-    const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'ignore'] });
-    const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs);
+    let child;
+    try { child = spawnProgram(bin, args, { stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return resolve(''); }
+    const timer = setTimeout(() => killTree(child, 'SIGTERM'), timeoutMs);
     child.stdout.on('data', (d) => { out += d; });
     child.on('error', () => { clearTimeout(timer); resolve(''); });
     child.on('close', () => { clearTimeout(timer); resolve(out); });

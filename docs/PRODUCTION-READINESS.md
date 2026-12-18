@@ -29,7 +29,7 @@ A local-first app: a Node server on the user's own computer that runs the user's
 | Package contents | `files` limits the package to `bin`, `server`, `public`, `.env.example`, `README.md` (the `demos/` folder is 104 MB and stays out). |
 | `package.json` has `"private": true` | Kept on purpose so nothing is published to npm by accident. The code is MIT-licensed on GitHub; remove `private` and pick a final package name before any `npm publish`. |
 | Native module (`node-pty`) | `delta doctor` checks it loads and prints the fix (Xcode tools / build-essential). Prebuilt binaries cover macOS and Linux x64/arm64 on current Node. **Open:** not tested on a clean machine, Linux, or Windows. |
-| Windows | **Open.** Agent discovery uses `PATH` plus Unix folders and `/Applications`; the shell terminal assumes `$SHELL`. Treat Windows as unsupported until tested. |
+| Windows | **Added, lightly tested.** `server/platform.js`: discovery honours PATHEXT and `%APPDATA%\npm`; npm `.cmd` shims run as `node <script>` (other `.cmd` files through `cmd.exe` with escaped arguments); stopping kills the process tree (`taskkill /T`); Shell terminals open PowerShell; one-click install only for `npm i -g` agents. CI runs on `windows-latest` (Node 22, 24). **Open:** never run by hand on a real Windows machine. |
 | Installers / auto-update | **Open.** No signed `.dmg`/installer, no update check. A signed macOS app (Electron or Tauri wrapper) is the usual next step for non-developers. |
 | Fonts from Google | **Open.** Two pages load Google Fonts. It breaks the "works offline / nothing leaves your computer" claim; self-host the files and drop the CSP exception. |
 
