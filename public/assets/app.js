@@ -256,7 +256,7 @@ function chooseFolder() {
   closePicker();
 }
 
-// The regular macOS Finder window when Delta is open on this Mac; the in-page list on a phone or any other browser.
+// The computer's own folder window (Finder on macOS, Explorer's on Windows) when Delta is open on that computer; the in-page list on a phone or any other browser.
 function useFolder(path, isGit) {
   state.folder = path;
   state.folderIsGit = isGit;

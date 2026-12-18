@@ -93,7 +93,7 @@ don't allow offering your Claude.ai login to other people, so a friend should si
 
 **Chat**: tasks with the broker's team
 - **New task**: a single input with a `+` for files, plus plain-text choices under it: **Choose folder**, the agents, and the permission mode.
-  Each new task starts with no folder; **Choose folder** opens the regular macOS Finder window (an in-page list on other devices).
+  Each new task starts with no folder; **Choose folder** opens your computer's own folder window (Finder on macOS, the Explorer folder window on Windows; an in-page list on Linux and other devices).
 - **Permission mode** (dropdown): **Plan mode** (the broker shows its plan and waits for your OK), **Auto mode** (agents edit files in the folder) or **Bypass permissions** (agents may also run commands). The reply box in an open task has the same dropdown and starts in the mode the task used.
 - **Attach anything**: click `+`, paste, or **drag and drop** photos, PDFs and other files onto the box (up to 20 MB each; program files are refused). Agents read them from Delta's uploads folder.
 - **Threads**: every task is a conversation. Follow up and the same team carries on with the earlier messages and folder remembered. Threads survive a restart.
