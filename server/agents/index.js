@@ -87,6 +87,11 @@ export function buildAgents(env = process.env) {
   return agents;
 }
 
+/** After a scan or an install: take newly installed agents into the broker's team without a restart (same object). */
+export function refreshAgents(agents, env = process.env) {
+  return Object.assign(agents, buildAgents(env));
+}
+
 export function publicAgentInfo(agents) {
   return Object.values(agents).map(({ run, bin, ...info }) => info);
 }

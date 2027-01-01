@@ -45,6 +45,7 @@ export function binaryDirs({ platform = process.platform, env = process.env, hom
     path.join(home, '.local', 'bin'), // Claude Code's native installer (claude.exe)
     path.join(home, '.claude', 'local'),
     path.join(local, 'Microsoft', 'WinGet', 'Links'), // winget command aliases
+    path.join(local, 'agy', 'bin'), // Antigravity CLI: where Google's install.ps1 puts agy.exe
     // Per-user app installs keep their command in a sub-folder of %LOCALAPPDATA%\Programs
     path.join(local, 'Programs', 'Ollama'),
     path.join(local, 'Programs', 'Microsoft VS Code', 'bin'),
@@ -82,6 +83,38 @@ export function findBinary(name, override, opts = {}) {
     ? binaryNames(override, opts) // CLAUDE_BIN=C:\...\claude also finds claude.cmd
     : binaryDirs(opts).flatMap((dir) => binaryNames(name, opts).map((n) => path.join(dir, n)));
   return candidates.find(usable(platform)) || null;
+}
+
+// ---------------------------------------------------------------- the PATH, as it is now
+
+// A running program keeps the PATH it started with. An installer only changes the saved (registry) PATH, so on Windows a
+// tool installed while Delta runs stays invisible until Delta restarts. Read the saved PATH again and add what is new.
+// Base64 of UTF-8: the console code page would mangle a user name like "Srinivás".
+const READ_SAVED_PATH = "$p = [Environment]::GetEnvironmentVariable('Path','User') + ';' + [Environment]::GetEnvironmentVariable('Path','Machine'); [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($p))";
+
+function readSavedPath(env = process.env) {
+  const ps = path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return new Promise((resolve) => {
+    execFile(ps, ['-NoProfile', '-NonInteractive', '-Command', READ_SAVED_PATH], { windowsHide: true, timeout: 15_000 },
+      (err, stdout) => resolve(err ? '' : Buffer.from(String(stdout).trim(), 'base64').toString('utf8')));
+  });
+}
+
+let pathRead = null;
+/** Windows: append folders that were added to the PATH since Delta started. Elsewhere: nothing to do. */
+export function refreshPath({ platform = process.platform, env = process.env, read = readSavedPath } = {}) {
+  if (!isWin(platform)) return Promise.resolve();
+  pathRead ||= Promise.resolve(read(env)).then((saved) => {
+    const key = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
+    const have = String(env[key] || '').split(';').filter(Boolean);
+    const seen = new Set(have.map((d) => d.replace(/\\+$/, '').toLowerCase()));
+    for (const dir of String(saved || '').split(';')) {
+      const id = dir.replace(/\\+$/, '').toLowerCase();
+      if (id && !seen.has(id)) { seen.add(id); have.push(dir); }
+    }
+    env[key] = have.join(';');
+  }).catch(() => { /* keep the PATH we have */ }).finally(() => { pathRead = null; });
+  return pathRead;
 }
 
 // ---------------------------------------------------------------- starting a found program

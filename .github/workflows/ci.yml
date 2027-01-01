@@ -22,3 +22,28 @@ jobs:
       - run: npm test
       - run: node bin/delta.js scan
       - run: npm audit --omit=dev --audit-level=high
+
+  # A real Windows machine doing what a friend does: install, add agents, update.
+  windows-install:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install like a friend would, then use it
+        shell: powershell
+        run: |
+          git archive --format=zip --prefix=agentic-dashboard-main/ -o "$env:RUNNER_TEMP\delta.zip" HEAD
+          $env:DELTA_SOURCE_ZIP = "$env:RUNNER_TEMP\delta.zip"
+          $env:DELTA_INSTALL_DIR = "$env:RUNNER_TEMP\Delta"
+          $env:DELTA_HOME = "$env:RUNNER_TEMP\delta-home"
+          $env:CODEX_HOME = "$env:RUNNER_TEMP\codex-home"
+          $env:DELTA_UPDATE_SCRIPT = "$PWD\scripts\install.ps1"
+          $env:DELTA_YES = '1'
+          $env:DELTA_NO_OPEN = '1'
+          $env:PORT = '3111'
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
+          Copy-Item "$([Environment]::GetFolderPath('Programs'))\Delta.lnk" "$([Environment]::GetFolderPath('Startup'))\Delta.lnk"
+          node test\windows\e2e.mjs
+          if ($LASTEXITCODE -ne 0) { exit 1 }

@@ -12,7 +12,7 @@
 (() => {
   const root = document.getElementById('board');
   if (!root) return;
-  const short = (p) => String(p || '').replace(/^\/(Users|home)\/[^/]+/, '~');
+  const short = (p) => String(p || '').replace(/^(\/(Users|home)|[A-Za-z]:\\Users)[\\/][^\\/]+/, '~');
   const B = {
     data: null, fetchedAt: 0, who: store.get('ad.bwho', ''), where: store.get('ad.bwhere', ''),
     menu: null, // { kind: 'cmd' | 'who' | 'where', items: [{label, hint, glyph, run}], idx }

@@ -1029,3 +1029,14 @@ body.tp-dragging, body.tp-dragging * { cursor: grabbing !important; user-select:
 .meta-note.live::before { content: none; }
 .space-terms .team-link { display: none; } /* Team knowledge is a Chat panel; Cowork (terminal space) doesn't show it */
 .team-link[aria-pressed="true"] { color: var(--text); background: var(--panel-2); }
+
+/* "Opening the folder window…" (shown until the computer's own folder window is answered) */
+.pick-note { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.6); font-size: 13px; }
+
+/* "Update available" (update.js) */
+.side-foot .update-btn { color: #0a0a0a; background: #dcdde2; font-weight: 600; }
+.side-foot .update-btn:hover { color: #0a0a0a; filter: brightness(.92); }
+.update-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.update-notes { margin: 0; padding-left: 20px; font-size: 13px; }
+.update-wait { display: flex; align-items: center; gap: 10px; }
+.update-error { color: var(--bad, #ff7a7a); font-size: 13px; }

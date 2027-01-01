@@ -79,6 +79,7 @@
         <div id="tp-folders" class="tp-folders" aria-label="Folders with terminals"></div>
       </div>
       <div class="side-foot">
+        <button id="update-btn" class="link update-btn" type="button" title="A newer version of Delta is ready" hidden>⬆ Update available</button>
         <button id="crazy-btn" class="link" type="button" title="Build your Crazy Ideas queue, using whichever of Claude or Codex has more room left">⚡ Crazy session<span id="crazy-dot" class="crazy-dot" hidden></span></button>
         <button id="team-link" class="link team-link" type="button" aria-pressed="false" title="What the broker knows about its agents: models, strengths, effort levels">◈ Team knowledge</button>
         <button id="schedules-btn" class="link tasks-only" type="button" title="Recurring tasks">⏱ Schedules</button>
@@ -353,6 +354,13 @@
     </div>
   </div>
 
+  <div id="update-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="update-title">
+      <div class="modal-head"><h2 id="update-title">Update Delta</h2><button id="update-close" class="icon-btn" aria-label="Close">×</button></div>
+      <div id="update-body" class="update-body" aria-live="polite"></div>
+      <div class="modal-foot"><span class="spacer"></span><button id="update-later" type="button">Later</button><button id="update-go" type="button" class="primary">Update now</button></div>
+    </div>
+  </div>
   <div id="usage-modal" class="modal" hidden>
     <div class="modal-card usage-card" role="dialog" aria-modal="true" aria-labelledby="usage-title">
       <div class="modal-head"><h2 id="usage-title">Usage</h2><span class="spacer"></span><button id="usage-close" class="icon-btn" aria-label="Close">×</button></div>
@@ -383,6 +391,7 @@
   <script src="/assets/board.js"></script>
   <script src="/assets/workspace.js"></script>
   <script src="/assets/usage.js"></script>
+  <script src="/assets/update.js"></script>
   <script src="/assets/crazy.js"></script>
   <script src="/assets/agents.js"></script>
   <script src="/assets/mobile.js"></script>

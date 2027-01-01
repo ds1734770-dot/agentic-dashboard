@@ -6,7 +6,7 @@ const el = (tag, props = {}, ...kids) => {
   for (const k of kids) node.append(k);
   return node;
 };
-const baseName = (p) => p.split('/').filter(Boolean).pop() || p;
+const baseName = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p; // Windows paths use \
 const FOLDER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const CHEVRON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
@@ -53,6 +53,19 @@ async function api(path, options) {
   return data;
 }
 const post = (path, body) => api(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+// The computer's own folder window takes a moment to appear (mostly on Windows). Say so at once and ignore repeat clicks.
+let pickingFolder = false;
+async function pickNativeFolder() {
+  if (pickingFolder) return { busy: true };
+  pickingFolder = true;
+  const note = document.createElement('div');
+  note.className = 'pick-note';
+  note.setAttribute('role', 'status');
+  note.innerHTML = '<span class="u-spin"></span><span>Opening the folder window… If you don’t see it, check the taskbar or Dock.</span>'; // static text
+  document.body.append(note);
+  try { return await post('/api/fs/pick', {}); } finally { pickingFolder = false; note.remove(); }
+}
 
 const labelOf = (id) => (state.agents.find((a) => a.id === id)?.label || id).replace(/ \(.*\)$/, '');
 const fmtSeconds = (s) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
@@ -268,8 +281,8 @@ function useFolder(path, isGit) {
 async function chooseFolderNative() {
   if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) { openPicker(); return; }
   try {
-    const r = await post('/api/fs/pick', {});
-    if (r.cancelled) return;
+    const r = await pickNativeFolder();
+    if (r.cancelled || r.busy) return;
     if (r.path) {
       let isGit = null;
       try { isGit = (await api(`/api/fs/list?path=${encodeURIComponent(r.path)}`)).isGit; } catch { /* shown as unknown */ }
@@ -279,6 +292,7 @@ async function chooseFolderNative() {
   } catch (err) { $('composer-error').textContent = err.message; return; }
   openPicker(); // not available here, so use the in-page list
 }
+document.addEventListener('delta:agents', () => { loadAgents().catch(() => {}); }); // a scan found a new agent
 $('folder-btn').addEventListener('click', () => { $('composer-error').textContent = ''; chooseFolderNative(); });
 $('folder-clear').addEventListener('click', () => {
   state.folder = null;

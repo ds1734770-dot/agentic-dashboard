@@ -10,8 +10,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { findBinary } from './agents/cli.js';
-import { execProgram } from './platform.js';
+import { execProgram, refreshPath } from './platform.js';
 import { CATALOG, LOCAL_SERVERS, OPEN_MODELS } from './agents/catalog.js';
+import { installHint } from './installer.js';
 
 const SECRET_ENV = /(PASSWORD|SECRET|TOKEN|API_KEY|HOOK)/i;
 const exists = (p) => fs.access(p).then(() => true, () => false);
@@ -33,9 +34,15 @@ function versionOf(bin, env) {
   });
 }
 
-async function findApp(names = []) {
+/** The desktop app, if it is here. macOS: *.app bundles. Windows: the per-user (or all-users) program folder of that name. */
+async function findApp(names = [], winNames = []) {
+  let dirs = [];
+  if (process.platform === 'darwin') dirs = ['/Applications', path.join(os.homedir(), 'Applications')];
+  else if (process.platform === 'win32') {
+    dirs = [path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Programs'), process.env.ProgramFiles].filter(Boolean);
+    names = winNames;
+  }
   if (!names.length) return null;
-  const dirs = process.platform === 'darwin' ? ['/Applications', path.join(os.homedir(), 'Applications')] : [];
   for (const d of dirs) for (const n of names) if (await exists(path.join(d, n))) return path.join(d, n);
   return null;
 }
@@ -58,17 +65,19 @@ async function askLocal(server) {
 /** Scan this computer. Returns plain JSON that is safe to send to the browser. */
 export async function scanSystem(env = process.env) {
   const t0 = Date.now();
+  await refreshPath(); // Windows: see tools installed after Delta started
 
   const agents = await Promise.all(CATALOG.map(async (def) => {
     let bin = null;
     for (const name of def.bins || []) { bin = findBinary(name, def.binEnv && name === def.bins[0] ? env[def.binEnv] : undefined); if (bin) break; }
-    const app = await findApp(def.apps);
+    const app = await findApp(def.apps, def.winApps);
     const configured = await anyDir(def.dirs);
     const keyNames = (def.envKeys || []).filter((k) => env[k]);
-    const installed = Boolean(bin || app);
+    // A coding agent counts only when its command is here: the desktop app alone can't be run from Delta.
+    const installed = Boolean(bin || (def.group !== 'cli' && app));
     return {
-      id: def.id, label: def.label, vendor: def.vendor, group: def.group, site: def.site, install: def.install,
-      installed, path: bin || app || '', via: bin ? 'command' : app ? 'app' : '',
+      id: def.id, label: def.label, vendor: def.vendor, group: def.group, site: def.site, install: installHint(def),
+      installed, path: bin || app || '', via: bin ? 'command' : app ? 'app' : '', appOnly: Boolean(app && !bin && def.group === 'cli'), command: def.bins?.[0] || '',
       version: bin ? await versionOf(bin, env) : '',
       usedBefore: configured, // a config folder exists: the user has run it at least once
       keyNames, // names only
@@ -94,7 +103,7 @@ export async function scanSystem(env = process.env) {
     for (const n of s.bins) { bin = findBinary(n); if (bin) break; }
     const app = await findApp(s.apps);
     const live = await askLocal(s);
-    return { id: s.id, label: s.label, site: s.site, install: s.install, installed: Boolean(bin || app || live.running), running: live.running, models: live.models };
+    return { id: s.id, label: s.label, site: s.site, install: installHint(s), installed: Boolean(bin || app || live.running), running: live.running, models: live.models };
   }));
   // Open models that are already running locally (GLM, Qwen, DeepSeek, Llama, gpt-oss ...) are worth surfacing by name.
   const localOpen = localServers.flatMap((s) => s.models.map((m) => ({ server: s.label, model: m })));

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { findBinary } from './agents/cli.js';
-import { defaultShell, launchSpec, quoteWinArg, readCmdShim } from './platform.js';
+import { defaultShell, launchSpec, quoteWinArg, readCmdShim, refreshPath } from './platform.js';
 import { CATALOG, OPEN_MODELS } from './agents/catalog.js';
 import { openModelLaunch } from './discovery.js';
 import { isAuthed, requireAuth } from './auth.js';
@@ -142,6 +142,7 @@ async function spawnSession({ kind, cwd, title, prompt, resume }) {
     ({ file, args } = defaultShell()); // $SHELL -l (zsh, else sh); on Windows PowerShell or cmd.exe
   } else {
     file = kindBin(def);
+    if (!file) { await refreshPath(); file = kindBin(def); } // installed a moment ago (Windows)
     if (!file) throw new Error(`${def.label} is not installed on this computer.`);
     args = [...(def.args || [])];
     if (isClaudeFamily(def)) {
