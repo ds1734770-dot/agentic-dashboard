@@ -15,10 +15,10 @@ test('installer: only plain package/installer commands from the catalog are runn
 
 test('installer: every catalog hint is either safely runnable or plain text', () => {
   for (const d of [...CATALOG, ...LOCAL_SERVERS]) {
-    const cmd = installCommandFor(d);
+    const cmd = installCommandFor(d, 'linux');
     if (cmd) assert.equal(cmd, d.install.trim());
   }
-  const runnable = CATALOG.filter((d) => d.group === 'cli' && installCommandFor(d)).map((d) => d.id);
+  const runnable = CATALOG.filter((d) => d.group === 'cli' && installCommandFor(d, 'linux')).map((d) => d.id);
   assert.ok(runnable.includes('opencode') && runnable.includes('cursor-agent'));
   assert.ok(runnable.includes('antigravity'));
 });
