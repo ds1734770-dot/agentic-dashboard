@@ -17,6 +17,7 @@
 #   DELTA_NO_START=1           don't start Delta at the end
 #   DELTA_YES=1                no questions: take every default
 #   DELTA_UNINSTALL=1          same as --uninstall
+#   DELTA_UPDATE=1             used by Delta's Update button: keep the icon as it is, open no new browser tab
 
 # Everything lives in main(), called on the last line: with `curl | bash`, bash then has the whole script before it
 # runs any of it, and nothing below can read the rest of the script as its input.
@@ -125,7 +126,8 @@ main() {
   # ---------------------------------------------------------------- download
   safe_app_dir
   TMP="$(mktemp -d "${TMPDIR:-/tmp}/delta-install.XXXXXX")" # global: the EXIT trap runs after main has returned
-  trap 'rm -rf "$TMP"' EXIT
+  # For Delta's Update button: leave a note saying whether it worked.
+  trap 'code=$?; rm -rf "$TMP"; if [ -n "${DELTA_UPDATE_RESULT:-}" ]; then if [ "$code" = 0 ]; then echo ok >"$DELTA_UPDATE_RESULT"; else echo "error: the installer stopped (see update.log)" >"$DELTA_UPDATE_RESULT"; fi; fi' EXIT
   step "Downloading Delta"
   if [ -n "${DELTA_SOURCE_TARBALL:-}" ]; then
     cp "$DELTA_SOURCE_TARBALL" "$TMP/delta.tar.gz"
@@ -160,8 +162,10 @@ main() {
   if [ -f "$APP_DIR/bin/delta.js" ]; then
     "$NODE" "$APP_DIR/bin/delta.js" stop </dev/null >/dev/null 2>&1 || true
   fi
-  rm -rf "$APP_DIR"
-  mv "$NEW" "$APP_DIR"
+  rm -rf "$APP_DIR.old"
+  [ ! -e "$APP_DIR" ] || mv "$APP_DIR" "$APP_DIR.old"
+  mv "$NEW" "$APP_DIR" || { mv "$APP_DIR.old" "$APP_DIR"; die "could not put the new copy in place."; }
+  rm -rf "$APP_DIR.old"
   mkdir -p "$DATA_HOME/logs"
   say "Installed in $APP_DIR"
 
@@ -175,7 +179,7 @@ main() {
 
   # `delta` on the command line (start, stop, doctor ...), unless that name is taken (git-delta, the diff pager, is also `delta`).
   local OTHER_DELTA; OTHER_DELTA="$(command -v delta 2>/dev/null || true)"
-  if { [ -z "$OTHER_DELTA" ] || [ "$OTHER_DELTA" = "$CLI_LINK" ]; } && { [ ! -e "$CLI_LINK" ] || grep -q 'delta-app launcher' "$CLI_LINK" 2>/dev/null; }; then
+  if [ "${DELTA_UPDATE:-}" != "1" ] && { [ -z "$OTHER_DELTA" ] || [ "$OTHER_DELTA" = "$CLI_LINK" ]; } && { [ ! -e "$CLI_LINK" ] || grep -q 'delta-app launcher' "$CLI_LINK" 2>/dev/null; }; then
     mkdir -p "$(dirname "$CLI_LINK")"
     cat > "$CLI_LINK" <<EOF
 #!/bin/bash
@@ -186,7 +190,7 @@ EOF
   fi
 
   # ---------------------------------------------------------------- icon
-  if [ "${DELTA_NO_SHORTCUTS:-}" != "1" ]; then
+  if [ "${DELTA_NO_SHORTCUTS:-}" != "1" ] && [ "${DELTA_UPDATE:-}" != "1" ]; then
     if [ "$OS" = "Darwin" ] && [ -e "$MAC_APP" ] && [ ! -f "$MAC_APP/Contents/Resources/.delta-app" ]; then
       say "Note: $MAC_APP already exists and is not from this installer, so no Delta icon was added."
     elif [ "$OS" = "Darwin" ]; then
@@ -301,7 +305,12 @@ EOF
   local PORT_SHOWN="${PORT:-3000}"
   if [ "${DELTA_NO_START:-}" != "1" ]; then
     step "Starting Delta"
-    "$NODE" "$APP_DIR/bin/delta.js" launch </dev/null || say "Delta did not start. See $DATA_HOME/logs/delta.log"
+    # After an update the page that asked for it reloads itself, so no new tab.
+    (
+      open_flag=""
+      if [ "${DELTA_UPDATE:-}" = "1" ]; then open_flag="--no-open"; unset DELTA_UPDATE DELTA_YES DELTA_INSTALL_DIR DELTA_UPDATE_RESULT; fi # not for Delta or its agents
+      "$NODE" "$APP_DIR/bin/delta.js" launch $open_flag </dev/null
+    ) || say "Delta did not start. See $DATA_HOME/logs/delta.log"
   fi
 
   say ""

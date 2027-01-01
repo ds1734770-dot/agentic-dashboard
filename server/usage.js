@@ -15,6 +15,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { requireAuth } from './auth.js';
 import { createSignin } from './signin.js';
+import { findBinary } from './platform.js';
 
 const run = promisify(execFile);
 const CLAUDE_URL = 'https://api.anthropic.com/api/oauth/usage';
@@ -139,6 +140,7 @@ function statusToError(res, who, fixHint) {
 export const PROVIDERS = {
   claude: {
     key: 'claude', name: 'Claude', short: 'CL', ttl: 45_000,
+    installed: () => Boolean(findBinary('claude', process.env.CLAUDE_BIN)),
     readLogin: readClaudeLogin,
     async fetchUsage(login, fetchImpl) {
       const res = await fetchImpl(CLAUDE_URL, {
@@ -152,6 +154,8 @@ export const PROVIDERS = {
   },
   chatgpt: {
     key: 'chatgpt', name: 'ChatGPT', short: 'GPT', ttl: 20_000,
+    // A saved login alone is not enough: other apps and old installs leave ~/.codex/auth.json behind.
+    installed: () => Boolean(findBinary('codex', process.env.CODEX_BIN)),
     readLogin: readCodexLogin,
     async fetchUsage(login, fetchImpl, now) {
       // Never call with a token we know has lapsed. We do not refresh it ourselves: refresh tokens rotate, and a
@@ -195,6 +199,7 @@ export function createUsageService({ providers = PROVIDERS, fetchImpl = fetch, n
 
   async function one(p) {
     const slot = slots.get(p.key);
+    if (p.installed && !p.installed()) { slot.cache = null; return null; } // the tool is not on this computer
     const age = slot.cache ? now() - slot.cache.at : Infinity;
     if (slot.cache && age < p.ttl) return slot.cache.entry;
     if (slot.cache && now() < slot.retryAfter) return { ...slot.cache.entry, stale: true, warning: 'Showing the last numbers; the live ones are not reachable right now.' };

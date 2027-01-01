@@ -1,0 +1,2 @@
+# The downloads the installers use carry the commit they were made from (see server/update.js).
+server/build-info.txt export-subst

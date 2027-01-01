@@ -9,7 +9,7 @@
   const q = (s) => document.querySelector(s);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const short = (p) => (p || '').replace(/^\/(Users|home)\/[^/]+/, '~');
-  const baseOf = (p) => p.split('/').filter(Boolean).pop() || p;
+  const baseOf = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
   /** Small DOM builder that sets real attributes (el() in app.js assigns properties, which skips aria-* and data-*). */
   const mk = (tag, attrs = {}, ...kids) => {
     const n = document.createElement(tag);

@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -88,7 +88,15 @@ public static class DeltaFolderPicker {
 }
 '@
 if ($env:DELTA_PICK_DRYRUN -eq '1') { 'OK'; return }
-$chosen = [DeltaFolderPicker]::Pick($env:DELTA_PICK_START, 'Choose a project folder')
+$start = $env:DELTA_PICK_START
+if ($env:DELTA_PICK_WAIT -eq '1') {
+  # Standing by: everything above is already loaded, so the window opens as soon as the start folder arrives.
+  $line = [Console]::In.ReadLine()
+  if ($null -eq $line) { return } # Delta stopped
+  $start = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line))
+}
+if ($env:DELTA_PICK_ECHO -eq '1') { 'START:' + $start; return }
+$chosen = [DeltaFolderPicker]::Pick($start, 'Choose a project folder')
 # Base64 of UTF-8: the console code page would mangle names like "Été" or Hindi/Telugu folder names.
 if ($chosen) { 'PATH:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($chosen)) } else { 'CANCELLED' }
 `;
@@ -109,8 +117,57 @@ export function parseWindowsPicker(stdout) {
 
 const windowsPowerShell = () => path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 
+// Starting PowerShell and compiling the C# takes several seconds on a normal laptop. One picker is therefore kept ready
+// in the background, and a new one is started after each use.
+let standby = null;
+function startPicker(spawnImpl) {
+  const child = spawnImpl(windowsPowerShell(), windowsPickerArgs(), { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, DELTA_PICK_WAIT: '1' } });
+  const picker = { child, out: '', dead: false };
+  picker.done = new Promise((resolve) => {
+    const end = () => { picker.dead = true; resolve(picker.out); };
+    child.on('error', end);
+    child.on('close', end);
+  });
+  child.stdout.on('data', (d) => { picker.out += d; });
+  child.stdin.on('error', () => { /* it exited early; `done` reports that */ });
+  return picker;
+}
+
+/** Windows: get a picker ready so the first click opens at once. */
+export function prewarmPicker({ platform = process.platform, spawnImpl = spawn } = {}) {
+  if (platform !== 'win32' || (standby && !standby.dead)) return;
+  try { standby = startPicker(spawnImpl); } catch { standby = null; }
+}
+
+async function pickWindows(startDir, spawnImpl) {
+  let picker;
+  try { picker = standby && !standby.dead ? standby : startPicker(spawnImpl); } catch { return { unsupported: true }; }
+  standby = null;
+  const timer = setTimeout(() => picker.child.kill(), 5 * 60_000);
+  picker.child.stdin.end(`${Buffer.from(startDir).toString('base64')}\n`);
+  let result = parseWindowsPicker(await picker.done);
+  clearTimeout(timer);
+  // The one standing by said nothing (PowerShell kept the piped line, or it died): open one the direct way instead.
+  if (result.unsupported) result = await pickOnce(startDir, spawnImpl);
+  prewarmPicker({ platform: 'win32', spawnImpl });
+  return result;
+}
+
+function pickOnce(startDir, spawnImpl) {
+  return new Promise((resolve) => {
+    let child;
+    try { child = spawnImpl(windowsPowerShell(), windowsPickerArgs(), { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: 5 * 60_000, env: { ...process.env, DELTA_PICK_START: startDir } }); }
+    catch { return resolve({ unsupported: true }); }
+    let out = '';
+    const end = () => resolve(parseWindowsPicker(out));
+    child.stdout.on('data', (d) => { out += d; });
+    child.on('error', end);
+    child.on('close', end);
+  });
+}
+
 /** Open the native folder dialog on this computer. */
-export function pickFolder({ startDir = os.homedir(), platform = process.platform } = {}) {
+export function pickFolder({ startDir = os.homedir(), platform = process.platform, spawnImpl = spawn } = {}) {
   return new Promise((resolve) => {
     if (platform === 'darwin') {
       const script = `tell application "System Events" to activate\nPOSIX path of (choose folder with prompt "Choose a project folder" default location (POSIX file "${startDir}"))`;
@@ -121,9 +178,7 @@ export function pickFolder({ startDir = os.homedir(), platform = process.platfor
       return;
     }
     if (platform === 'win32') {
-      // windowsHide: Delta itself has no console, so without it a PowerShell console window would flash up.
-      execFile(windowsPowerShell(), windowsPickerArgs(), { timeout: 5 * 60_000, windowsHide: true, env: { ...process.env, DELTA_PICK_START: startDir } },
-        (err, stdout) => resolve(err && !stdout ? { unsupported: true } : parseWindowsPicker(stdout)));
+      resolve(pickWindows(startDir, spawnImpl));
       return;
     }
     resolve({ unsupported: true });

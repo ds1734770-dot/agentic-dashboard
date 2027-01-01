@@ -23,9 +23,10 @@ export const CATALOG = [
   { id: 'codex', label: 'Codex', vendor: 'OpenAI', group: 'cli', bins: ['codex'], binEnv: 'CODEX_BIN', dirs: ['.codex'], apps: ['ChatGPT.app', 'Codex.app'],
     terminal: { kindId: 'codex', args: [], dropEnv: ['OPENAI_API_KEY', 'CODEX_API_KEY'] }, headless: 'builtin',
     install: 'npm i -g @openai/codex', site: 'https://github.com/openai/codex' },
-  { id: 'antigravity', label: 'Antigravity', vendor: 'Google', group: 'cli', bins: ['agy'], binEnv: 'ANTIGRAVITY_BIN', dirs: ['.antigravity', '.gemini/antigravity'], apps: ['Antigravity.app'],
+  { id: 'antigravity', label: 'Antigravity', vendor: 'Google', group: 'cli', bins: ['agy'], binEnv: 'ANTIGRAVITY_BIN', dirs: ['.antigravity', '.gemini/antigravity'], apps: ['Antigravity.app'], winApps: ['Antigravity'],
     terminal: { kindId: 'antigravity', args: [], dropEnv: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'] }, headless: 'builtin',
-    install: 'Install Antigravity from antigravity.google and make sure `agy` is on your PATH', site: 'https://antigravity.google' },
+    // The desktop app from the website is not enough: Delta needs the `agy` command, which Google installs with these.
+    install: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', installWin: 'irm https://antigravity.google/cli/install.ps1 | iex', site: 'https://antigravity.google' },
   { id: 'gemini-cli', label: 'Gemini CLI', vendor: 'Google', group: 'cli', bins: ['gemini'], binEnv: 'GEMINI_BIN', dirs: ['.gemini'], envKeys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
     terminal: { kindId: 'gemini', args: [], dropEnv: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'] },
     headless: { args: (prompt) => ['-p', prompt], output: 'text', readOnlyDefault: true },

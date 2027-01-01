@@ -92,8 +92,11 @@
     return g;
   }
 
+  let known = ''; // which agents are usable: when it changes, the rest of the app has to look again
   function render(d) {
     lastScan = d;
+    const usable = d.agents.filter((a) => a.installed).map((a) => a.id).join();
+    if (usable !== known) { known = usable; document.dispatchEvent(new CustomEvent('delta:agents')); }
     body.replaceChildren();
     const found = d.agents.filter((a) => a.installed && a.group === 'cli');
     const sum = el('p', 'ag-sum');
@@ -106,7 +109,11 @@
     const cliRows = [
       ...cli.filter((a) => a.installed).map((a) => row('on', a.label, a.version, subText(`${a.vendor} · ${a.path}`),
         [tag(a.terminal ? 'Terminal' : 'Found', a.terminal), ...(a.headless ? [tag('Broker team', true)] : [])], a.id)),
-      ...cli.filter((a) => !a.installed).map((a) => { const s = subInstall(a.install); return row('', a.label, '', s, [installControl(a, s)], a.id); }),
+      ...cli.filter((a) => !a.installed).map((a) => {
+        const s = subInstall(a.install);
+        if (a.appOnly) s.prepend(el('div', 'ag-error', `The desktop app is here, but Delta also needs the ${a.label} command-line tool (${a.command}).`));
+        return row(a.appOnly ? 'partial' : '', a.label, '', s, [installControl(a, s)], a.id);
+      }),
     ];
     body.append(group('Agents', cliRows));
 

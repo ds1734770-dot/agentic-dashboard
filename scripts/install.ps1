@@ -20,6 +20,8 @@
 #   DELTA_YES           1 = no questions: take every default
 #   DELTA_UNINSTALL     1 = same as -Uninstall
 #
+#   DELTA_UPDATE        1 = used by Delta's Update button: keep the shortcuts as they are, open no new browser tab
+#
 # Keep this file plain ASCII: Windows PowerShell 5.1 reads a file without a BOM as ANSI.
 
 function Invoke-DeltaInstall {
@@ -45,6 +47,7 @@ function Invoke-DeltaInstall {
   $startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Delta.lnk'
   $port = if ($env:PORT) { $env:PORT } else { '3000' }
   $yes = ($env:DELTA_YES -eq '1')
+  $update = ($env:DELTA_UPDATE -eq '1')
 
   function Say([string]$m) { Write-Host $m }
   function Step([string]$m) { Write-Host ''; Write-Host "==> $m" -ForegroundColor Cyan }
@@ -189,13 +192,24 @@ function Invoke-DeltaInstall {
       if ((Run $node @('-e', 'require(''node-pty'')')) -ne 0) { $ptyOk = $false }
     } finally { Pop-Location }
 
-    # Swap it in. A running Delta holds its files open, so it is stopped first (and started again below).
+    # Swap it in. A running Delta holds its files open, so it is stopped first (and started again below). The old copy
+    # is renamed, not deleted, so a file that is still in use leaves it whole and it can be started again.
     Stop-Delta $node
+    $oldDir = Join-Path $root 'app.old'
+    if (Test-Path -LiteralPath $oldDir) { Remove-Item -LiteralPath $oldDir -Recurse -Force -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $appDir) {
-      try { Remove-Item -LiteralPath $appDir -Recurse -Force }
-      catch { throw "Could not replace $appDir (a file in it is in use). Close Delta and any window or terminal open in that folder, then run this again." }
+      $moved = $false
+      for ($i = 0; ($i -lt 10) -and -not $moved; $i++) {
+        try { [IO.Directory]::Move($appDir, $oldDir); $moved = $true } catch { Start-Sleep -Seconds 1 } # Windows frees files a moment late
+      }
+      if (-not $moved) {
+        if (Test-Path -LiteralPath $launcher) { Start-Process -FilePath $psExe -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $launcher + '" -NoOpen') }
+        throw "Could not replace $appDir (a file in it is in use). Close Delta and any window or terminal open in that folder, then run this again."
+      }
     }
-    Move-Item -LiteralPath $newDir -Destination $appDir
+    try { Move-Item -LiteralPath $newDir -Destination $appDir }
+    catch { if (Test-Path -LiteralPath $oldDir) { [IO.Directory]::Move($oldDir, $appDir) }; throw }
+    if (Test-Path -LiteralPath $oldDir) { Remove-Item -LiteralPath $oldDir -Recurse -Force -ErrorAction SilentlyContinue }
   } finally {
     foreach ($d in @($tmp, $staging, $newDir)) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue } }
   }
@@ -203,6 +217,8 @@ function Invoke-DeltaInstall {
   Say "Installed in $appDir"
 
   # ------------------------------------------------------------------ launcher
+  # An update leaves the launcher and `delta` command as they are: they hold the port and data folder you chose.
+  if (-not ($update -and (Test-Path -LiteralPath $launcher) -and (Test-Path -LiteralPath $cliCmd))) {
   # The icon runs this with a hidden PowerShell. It starts `node delta.js launch` with Start-Process -WindowStyle Hidden,
   # so Delta gets a console of its own that nobody sees (and that closing some other window can't take down), and the
   # programs Delta runs (git, agents) inherit it instead of flashing windows. No VBScript involved.
@@ -248,9 +264,10 @@ if (`$p.ExitCode -ne 0) {
   $cmdText += """$node"" ""$(Join-Path $appDir 'bin\delta.js')"" %*`r`n"
   try { $oem = [Text.Encoding]::GetEncoding([Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage) } catch { $oem = [Text.Encoding]::ASCII }
   [IO.File]::WriteAllText($cliCmd, $cmdText, $oem)
+  }
 
   # ------------------------------------------------------------------ icons
-  if ($env:DELTA_NO_SHORTCUTS -ne '1') {
+  if (($env:DELTA_NO_SHORTCUTS -ne '1') -and -not $update) { # an update keeps your icons and the start-at-sign-in choice
     Step 'Adding Delta to the Desktop and the Start menu'
     # An .ico for the shortcut: Delta's own 192 px PNG inside an ICO wrapper (Windows Vista and later read PNG icons).
     $hasIcon = $false
@@ -300,7 +317,12 @@ if (`$p.ExitCode -ne 0) {
   if ($env:DELTA_NO_START -ne '1') {
     Step 'Starting Delta'
     # Same as the icon: a hidden console of its own, so closing this window does not stop Delta.
-    $p = Start-Process -FilePath $node -ArgumentList ('"' + (Join-Path $appDir 'bin\delta.js') + '" launch') -WindowStyle Hidden -PassThru
+    $launchArgs = '"' + (Join-Path $appDir 'bin\delta.js') + '" launch'
+    if ($update) {
+      $launchArgs += ' --no-open' # the page that asked for the update reloads itself
+      Remove-Item Env:DELTA_UPDATE, Env:DELTA_YES, Env:DELTA_INSTALL_DIR, Env:DELTA_UPDATE_RESULT -ErrorAction SilentlyContinue # not for Delta or its agents
+    }
+    $p = Start-Process -FilePath $node -ArgumentList $launchArgs -WindowStyle Hidden -PassThru
     $null = $p.Handle
     $p.WaitForExit()
     if ($p.ExitCode -eq 0) { Say "Delta is running and should be open in your browser: http://localhost:$port" }
@@ -322,9 +344,12 @@ if (`$p.ExitCode -ne 0) {
 
 # `-Uninstall` reaches this script as a parameter when run as a file or scriptblock, and DELTA_UNINSTALL=1 works under iex.
 $deltaUninstall = ($env:DELTA_UNINSTALL -eq '1') -or ($args -contains '-Uninstall')
+$deltaResultFile = $env:DELTA_UPDATE_RESULT
 try {
   Invoke-DeltaInstall -Uninstall:$deltaUninstall
+  if ($deltaResultFile) { Set-Content -LiteralPath $deltaResultFile -Value 'ok' -Encoding Ascii }
 } catch {
+  if ($deltaResultFile) { Set-Content -LiteralPath $deltaResultFile -Value ('error: ' + $_.Exception.Message) -Encoding UTF8 }
   # No `exit` anywhere: under `irm | iex` it would close the PowerShell window before the message could be read.
   Write-Host ''
   Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red

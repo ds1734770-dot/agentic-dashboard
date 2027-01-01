@@ -41,7 +41,7 @@ Then open **Delta** from the Desktop or Start menu (Windows), Spotlight or Launc
 Opening it again while it runs just brings up the browser tab.
 
 - **Stop**: Windows: Start menu > *Stop Delta*. Mac/Linux: `~/.local/bin/delta stop` in Terminal (just `delta stop` if `~/.local/bin` is on your PATH), or the stop command the installer printed.
-- **Update**: run the same line again. Your data stays.
+- **Update**: when a newer version is on GitHub, **Update available** appears in Delta's sidebar; press **Update now** (running agents and terminals close, your data stays). You can also run the same line again. Delta asks GitHub for this every few hours, sending only the repository name and version ids; put `DELTA_UPDATE_CHECK=off` in `~/.delta/.env` to turn it off.
 - **Uninstall** (keeps your data in `~/.delta`): Windows `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/ds1734770-dot/agentic-dashboard/main/scripts/install.ps1))) -Uninstall`;
   Mac/Linux `curl -fsSL https://raw.githubusercontent.com/ds1734770-dot/agentic-dashboard/main/scripts/install.sh | bash -s -- --uninstall`.
 
@@ -105,7 +105,7 @@ don't allow offering your Claude.ai login to other people, so a friend should si
   - **Files**: browse the project folder and open files. HTML files preview in an isolated frame.
   - **Git**: status, commit (the broker can write the message), new branch, push.
   - **Preview**: shows a running localhost app.
-- **Sidebar**: search, pin, rename, archive, delete, folder groups, a "needs you" badge, optional browser notifications, **Schedules** (recurring unattended tasks), **Team knowledge** (what the broker knows about each agent), **Agents on this computer**, **Usage** and **Export** of a thread as Markdown.
+- **Sidebar**: search, pin, rename, archive, delete, folder groups, a "needs you" badge, optional browser notifications, **Schedules** (recurring unattended tasks), **Team knowledge** (what the broker knows about each agent), **Agents on this computer**, **Usage** (only for the `claude` / `codex` tools installed on this computer) and **Export** of a thread as Markdown.
 
 **Cowork**: real terminals in a project folder
 - Pick a folder, then open terminals for Shell, Claude Code, Codex, Gemini and more, or **Launch team…** to open several at once.
@@ -211,7 +211,7 @@ CI runs the tests on Linux and macOS (Node 20, 22, 24) and Windows (Node 22, 24)
 - The API agents (Claude/ChatGPT/Kimi/Gemini keys) only chat; the subscription workers and CLI agents are the ones that edit files. Running commands is off for Claude Code unless you pick Bypass permissions or set `CLAUDE_CLI_TOOLS`.
 - Antigravity has no public API, so Gemini stands in as a broker worker.
 - One account per install; there are no user roles. It is a personal tool, not a team server.
-- Windows support is new and lightly tested; there, one-click install only covers agents installed with `npm i -g`. Not tested on a clean machine other than the author's.
+- Windows support is new and lightly tested; there, one-click install covers agents installed with `npm i -g`, and Antigravity through Google's PowerShell installer. Not tested on a clean machine other than the author's.
 
 ## License
 

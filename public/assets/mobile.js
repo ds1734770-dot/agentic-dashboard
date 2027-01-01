@@ -57,7 +57,7 @@
 
   // project bar: which folder you are in; tap to open the drawer (switch project / new chat), or to pick one
   const proj = mk('button', { id: 'm-proj', type: 'button' });
-  const short = (p) => (p || '').replace(/^\/(Users|home)\/[^/]+/, '~');
+  const short = (p) => (p || '').replace(/^(\/(Users|home)|[A-Za-z]:\\Users)[\\/][^\\/]+/, '~');
   function paintProject(folder) {
     proj.replaceChildren();
     proj.classList.toggle('none', !folder);
@@ -69,7 +69,7 @@
       return;
     }
     proj.insertAdjacentHTML('afterbegin', ICON.folder);
-    proj.append(mk('span', { className: 'm-name', textContent: folder.split('/').filter(Boolean).pop() || folder }), mk('span', { className: 'm-path', textContent: short(folder) }));
+    proj.append(mk('span', { className: 'm-name', textContent: baseName(folder) }), mk('span', { className: 'm-path', textContent: short(folder) }));
     proj.insertAdjacentHTML('beforeend', ICON.chev);
     proj.setAttribute('aria-label', `Project ${folder}. Open the project list`);
   }

@@ -26,7 +26,7 @@
     g.style.background = '#111'; g.style.color = INK[kind] || INK._agent;
     return g;
   };
-  const short = (p) => p.replace(/^\/(Users|home)\/[^/]+/, '~');
+  const short = (p) => p.replace(/^(\/(Users|home)|[A-Za-z]:\\Users)[\\/][^\\/]+/, '~');
 
   /** Two projects side by side: {folders: [a, b], dir: 'row' | 'col', ratio: share of the first}. null = one project. */
   function loadSplit() {
@@ -1167,6 +1167,11 @@
   groupsEl.append(buildSlot(0).group, divider, buildSlot(1).group, dnd);
   q('#terms-view').append(toast);
 
+  // A scan or an install found something: offer it in the agent menus without a reload.
+  document.addEventListener('delta:agents', async () => {
+    try { const d = useInfo(await api('/api/terminals')); T.info = d; } catch { /* the next refresh gets it */ }
+  });
+
   // Keep every folder's progress fresh while Cowork is on screen, including folders you are not looking at.
   setInterval(async () => {
     if (document.hidden || !T.info.enabled) return;
@@ -1238,6 +1243,7 @@
   }
   // ---------------------------------------------------------------- folder picker
   let pick = null, pickHome = null;
+  const sepOf = (p) => (p.includes('\\') ? '\\' : '/'); // Windows or not
   const modal = q('#tp-folder-modal');
   const CHEV = '<svg class="pk-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
   /** Finder-style sidebar: Home, Desktop, Documents, Downloads and the projects you used recently. */
@@ -1245,8 +1251,9 @@
     const box = q('#tp-picker-fav');
     box.replaceChildren();
     if (!pickHome) return;
-    const favs = [['Home', pickHome], ['Desktop', `${pickHome}/Desktop`], ['Documents', `${pickHome}/Documents`], ['Downloads', `${pickHome}/Downloads`]];
-    const recents = T.seen.filter((f) => f.startsWith(`${pickHome}/`) && !favs.some(([, p]) => p === f)).slice(0, 5).map((f) => [baseName(f), f, true]);
+    const sep = sepOf(pickHome);
+    const favs = [['Home', pickHome], ...['Desktop', 'Documents', 'Downloads'].map((n) => [n, `${pickHome}${sep}${n}`])];
+    const recents = T.seen.filter((f) => f.startsWith(`${pickHome}${sep}`) && !favs.some(([, p]) => p === f)).slice(0, 5).map((f) => [baseName(f), f, true]);
     for (const [name, p, recent] of [...favs, ...recents]) {
       const b = el('button', { type: 'button', className: `pk-chip${recent ? ' recent' : ''}${p === current ? ' on' : ''}` });
       b.insertAdjacentHTML('afterbegin', FOLDER_ICON);
@@ -1263,7 +1270,8 @@
     if (pickHome && path.startsWith(pickHome)) {
       parts.push([baseName(pickHome), pickHome]);
       let acc = pickHome;
-      for (const seg of path.slice(pickHome.length).split('/').filter(Boolean)) { acc += `/${seg}`; parts.push([seg, acc]); }
+      const sep = sepOf(pickHome);
+      for (const seg of path.slice(pickHome.length).split(sep).filter(Boolean)) { acc += `${sep}${seg}`; parts.push([seg, acc]); }
     } else parts.push([path, path]);
     parts.forEach(([name, p], i) => {
       if (i) box.insertAdjacentHTML('beforeend', CHEV);
@@ -1312,8 +1320,8 @@
     // The Finder window opens on the computer running Delta, so a phone (or any browser not on that computer) uses the in-page list.
     if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) { T.afterPick = true; openPicker(); return; }
     try {
-      const r = await post('/api/fs/pick', {});
-      if (r.cancelled) return;
+      const r = await pickNativeFolder();
+      if (r.cancelled || r.busy) return;
       if (r.path) { openFolder(r.path); return; }
     } catch (err) { banner(err.message, true); setTimeout(() => banner(''), 5000); return; }
     T.afterPick = true; openPicker();
@@ -1764,7 +1772,7 @@
       const here = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
       const inPage = () => { T.pickCb = finish; T.afterPick = true; openPicker(); };
       if (!here) return inPage();
-      post('/api/fs/pick', {}).then((r) => { if (r.cancelled) finish(null); else if (r.path) finish(r.path); else inPage(); }).catch((err) => { banner(err.message, true); setTimeout(() => banner(''), 5000); finish(null); });
+      pickNativeFolder().then((r) => { if (r.cancelled || r.busy) finish(null); else if (r.path) finish(r.path); else inPage(); }).catch((err) => { banner(err.message, true); setTimeout(() => banner(''), 5000); finish(null); });
     });
   }
   /** The Board removed a project: stop showing it in the sidebar. */
